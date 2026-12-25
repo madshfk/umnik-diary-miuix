@@ -553,6 +553,57 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAccent(id: String) = updateAppearance { it.copy(accent = id) }
 
+    fun setCustomAccent(color: Int) = updateAppearance {
+        it.copy(accent = "custom", customAccent = color)
+    }
+
+    fun setThemeMode(mode: String) = updateAppearance { it.copy(themeMode = mode) }
+
+    fun setHeaderSize(id: String) = updateAppearance { it.copy(headerSize = id) }
+
+    fun setHeaderScrim(value: Float) = updateAppearance {
+        it.copy(headerScrim = value.coerceIn(0.2f, 1f))
+    }
+
+    fun setBlurTopHeight(value: Float) = updateAppearance {
+        it.copy(blurTopHeight = value.coerceIn(0f, 40f))
+    }
+
+    fun setBlurBottomHeight(value: Float) = updateAppearance {
+        it.copy(blurBottomHeight = value.coerceIn(4f, 40f))
+    }
+
+    fun setCardCorner(value: Float) = updateAppearance {
+        it.copy(cardCorner = value.coerceIn(8f, 36f))
+    }
+
+    fun setCardSpacing(value: Float) = updateAppearance {
+        it.copy(cardSpacing = value.coerceIn(0.6f, 1.8f))
+    }
+
+    fun setCardOpacity(value: Float) = updateAppearance {
+        it.copy(cardOpacity = value.coerceIn(0.55f, 1f))
+    }
+
+    fun setDockLabels(enabled: Boolean) = updateAppearance { it.copy(dockLabels = enabled) }
+
+    fun setAnimations(enabled: Boolean) = updateAppearance { it.copy(animations = enabled) }
+
+    fun resetAdvancedAppearance() = updateAppearance {
+        it.copy(
+            themeMode = "system",
+            headerSize = "normal",
+            headerScrim = 0.82f,
+            blurTopHeight = 16f,
+            blurBottomHeight = 10f,
+            cardCorner = 22f,
+            cardSpacing = 1f,
+            cardOpacity = 1f,
+            dockLabels = true,
+            animations = true
+        )
+    }
+
     fun setFontScale(value: Float) = updateAppearance { it.copy(fontScale = value.coerceIn(0.8f, 1.4f)) }
 
     fun setCardDensity(id: String) = updateAppearance { it.copy(cardDensity = id) }

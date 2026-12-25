@@ -31,9 +31,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import com.madshfk.diary.data.AppearanceSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -75,7 +78,23 @@ val accentOptions = listOf(
     AccentInfo("teal", "Бирюзовый", Color(0xFF008C95))
 )
 
+/** Собственная палитра акцентных цветов для точного выбора. */
+val customAccentColors: List<Color> = listOf(
+    Color(0xFFE53935), Color(0xFFD81B60), Color(0xFFF4511E), Color(0xFFFB8C00),
+    Color(0xFFFDD835), Color(0xFFC0CA33), Color(0xFF7CB342), Color(0xFF43A047),
+    Color(0xFF00897B), Color(0xFF00ACC1), Color(0xFF039BE5), Color(0xFF1E88E5),
+    Color(0xFF3949AB), Color(0xFF5E35B1), Color(0xFF8E24AA), Color(0xFFD81B60),
+    Color(0xFFFF5252), Color(0xFFFF4081), Color(0xFFFF6E40), Color(0xFFFFAB40),
+    Color(0xFFFFD740), Color(0xFFEEFF41), Color(0xFF9CCC65), Color(0xFF66BB6A),
+    Color(0xFF26A69A), Color(0xFF26C6DA), Color(0xFF29B6F6), Color(0xFF42A5F5),
+    Color(0xFF5C6BC0), Color(0xFF7E57C2), Color(0xFFAB47BC), Color(0xFFEC407A),
+    Color(0xFF795548), Color(0xFF607D8B), Color(0xFF2F6BDE), Color(0xFF1F9D55)
+)
+
 val LocalCardDensity = compositionLocalOf { "normal" }
+val LocalAppearance = compositionLocalOf { AppearanceSettings() }
+val LocalBottomInset = compositionLocalOf { 130.dp }
+val LocalIsDarkTheme = compositionLocalOf { false }
 
 fun cardDensityScale(id: String): Float = when (id) {
     "compact" -> 0.72f
@@ -85,9 +104,27 @@ fun cardDensityScale(id: String): Float = when (id) {
 
 @Composable
 fun cardSpacing(base: Dp = 10.dp): Dp =
-    base * cardDensityScale(LocalCardDensity.current)
+    base * cardDensityScale(LocalCardDensity.current) * LocalAppearance.current.cardSpacing
 
-private fun paletteSeed(paletteId: String, accentId: String): Color? {
+fun headerSizeScale(id: String): Float = when (id) {
+    "small" -> 0.86f
+    "large" -> 1.20f
+    else -> 1f
+}
+
+@Composable
+fun headerTextStyle(): TextStyle {
+    val appearance = LocalAppearance.current
+    val base = MaterialTheme.typography.headlineSmall
+    val factor = headerSizeScale(appearance.headerSize)
+    return base.copy(
+        fontSize = if (base.fontSize.isSpecified) base.fontSize * factor else base.fontSize,
+        lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * factor else base.lineHeight
+    )
+}
+
+private fun paletteSeed(paletteId: String, accentId: String, customAccent: Int): Color? {
+    if (accentId == "custom") return Color(customAccent)
     val accent = accentOptions.firstOrNull { it.id == accentId }?.color
     if (accent != null) return accent
     return when (paletteId) {
@@ -119,14 +156,14 @@ private fun materialColorsFromMiuix(scheme: top.yukonga.miuix.kmp.theme.Colors, 
         onPrimary = scheme.onPrimary,
         primaryContainer = scheme.primaryContainer,
         onPrimaryContainer = scheme.onPrimaryContainer,
-        secondary = scheme.secondary,
-        onSecondary = scheme.onSecondary,
-        secondaryContainer = scheme.secondaryContainer,
-        onSecondaryContainer = scheme.onSecondaryContainer,
-        tertiary = scheme.tertiaryContainer,
-        onTertiary = scheme.onTertiaryContainer,
-        tertiaryContainer = scheme.tertiaryContainer,
-        onTertiaryContainer = scheme.onTertiaryContainer,
+        secondary = scheme.primary,
+        onSecondary = scheme.onPrimary,
+        secondaryContainer = scheme.primaryContainer,
+        onSecondaryContainer = scheme.onPrimaryContainer,
+        tertiary = scheme.primary,
+        onTertiary = scheme.onPrimary,
+        tertiaryContainer = scheme.primaryContainer,
+        onTertiaryContainer = scheme.onPrimaryContainer,
         background = scheme.surface,
         onBackground = scheme.onSurface,
         surface = scheme.surfaceContainer,
@@ -179,15 +216,17 @@ private val MiuixShapes = Shapes(
 
 @Composable
 fun DiaryTheme(
-    paletteId: String = "dynamic",
-    accentId: String = "auto",
-    fontScale: Float = 1f,
-    cardDensity: String = "normal",
+    appearance: AppearanceSettings = AppearanceSettings(),
     content: @Composable () -> Unit
 ) {
-    val dark = isSystemInDarkTheme()
-    val seed = paletteSeed(paletteId, accentId)
-    val style = paletteStyle(paletteId, accentId)
+    val systemDark = isSystemInDarkTheme()
+    val dark = when (appearance.themeMode) {
+        "light" -> false
+        "dark" -> true
+        else -> systemDark
+    }
+    val seed = paletteSeed(appearance.palette, appearance.accent, appearance.customAccent)
+    val style = paletteStyle(appearance.palette, appearance.accent)
     val controller = remember(seed, style, dark) {
         ThemeController(
             colorSchemeMode = ColorSchemeMode.MonetSystem,
@@ -198,7 +237,7 @@ fun DiaryTheme(
         )
     }
     val baseDensity = LocalDensity.current
-    val scale = fontScale.coerceIn(0.75f, 1.5f)
+    val scale = appearance.fontScale.coerceIn(0.75f, 1.5f)
     MiuixTheme(controller = controller) {
         val miuixColors = MiuixTheme.colorScheme
         val miuixTextStyles = MiuixTheme.textStyles
@@ -220,7 +259,9 @@ fun DiaryTheme(
                     density = baseDensity.density,
                     fontScale = baseDensity.fontScale * scale
                 ),
-                LocalCardDensity provides cardDensity
+                LocalCardDensity provides appearance.cardDensity,
+                LocalAppearance provides appearance,
+                LocalIsDarkTheme provides dark
             ) {
                 content()
             }
@@ -294,7 +335,7 @@ fun WallpaperBackground(
     modifier: Modifier = Modifier
 ) {
     val bg = MaterialTheme.colorScheme.background
-    val dark = isSystemInDarkTheme()
+    val dark = LocalIsDarkTheme.current
     if (wallpaperId == "custom") {
         val custom = rememberCustomWallpaper(customVersion)
         if (custom != null) {

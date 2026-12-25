@@ -260,12 +260,14 @@ fun ExpressiveCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     color: Color = Color.Unspecified,
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp? = null,
     contentPadding: PaddingValues = PaddingValues(14.dp),
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val appearance = LocalAppearance.current
     val scale = cardDensityScale(LocalCardDensity.current)
+    val radius = cornerRadius ?: appearance.cardCorner.dp
     val ld = LocalLayoutDirection.current
     val padding = if (scale == 1f) {
         contentPadding
@@ -277,13 +279,14 @@ fun ExpressiveCard(
             bottom = contentPadding.calculateBottomPadding() * scale
         )
     }
-    val cardColor = if (color == Color.Unspecified) MiuixTheme.colorScheme.surfaceContainer else color
-    val shape = RoundedCornerShape(cornerRadius)
+    val baseColor = if (color == Color.Unspecified) MiuixTheme.colorScheme.surfaceContainer else color
+    val cardColor = baseColor.copy(alpha = baseColor.alpha * appearance.cardOpacity.coerceIn(0.55f, 1f))
+    val shape = RoundedCornerShape(radius)
     Card(
         modifier = modifier.then(
             if (border != null) Modifier.border(border, shape) else Modifier
         ),
-        cornerRadius = cornerRadius,
+        cornerRadius = radius,
         insideMargin = padding,
         colors = CardDefaults.defaultColors(color = cardColor),
         pressFeedbackType = if (onClick != null) PressFeedbackType.Sink else PressFeedbackType.None,
@@ -298,6 +301,10 @@ fun AppearItem(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    if (!LocalAppearance.current.animations) {
+        Box(modifier) { content() }
+        return
+    }
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
     AnimatedVisibility(

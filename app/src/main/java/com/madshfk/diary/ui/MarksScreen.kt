@@ -86,7 +86,7 @@ fun MarksHeaderOverlay(state: UiState, vm: DiaryViewModel) {
             ) {
                 Text(
                     text = "Оценки",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = headerTextStyle(),
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
@@ -143,15 +143,14 @@ fun MarksScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
         Spacer(Modifier.height(topInset))
 
         if (state.periods.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                items(
-                    items = state.periods,
-                    key = { "${it.name}_${it.dateBegin}_${it.dateEnd}" }
-                ) { period ->
+                state.periods.forEach { period ->
                     val selected = state.selectedPeriod?.let {
                         it.name == period.name &&
                             it.dateBegin == period.dateBegin &&
@@ -207,7 +206,7 @@ fun MarksScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         start = 16.dp,
                         end = 16.dp,
                         top = 8.dp,
-                        bottom = 130.dp
+                        bottom = LocalBottomInset.current
                     ),
                     verticalArrangement = Arrangement.spacedBy(cardSpacing())
                 ) {
@@ -261,12 +260,14 @@ private fun PeriodComparison(
     val previous = if (selectedIndex > 0) history.getOrNull(selectedIndex - 1) else null
 
     Column {
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(bottom = 2.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            items(items = history, key = { it.key }) { summary ->
+            history.forEach { summary ->
                 val isSelected = summary.key == selectedKey
                 val avg = summary.average?.let { formatAverage(it) } ?: "—"
                 val riskSuffix = if (summary.riskCount > 0) " · !${summary.riskCount}" else ""

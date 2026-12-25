@@ -55,7 +55,7 @@ fun ProfileHeaderOverlay() {
     ) {
         Text(
             text = "Профиль",
-            style = MaterialTheme.typography.headlineSmall,
+            style = headerTextStyle(),
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
@@ -233,7 +233,7 @@ fun ProfileScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(130.dp))
+            Spacer(Modifier.height(LocalBottomInset.current))
         }
 
         val diag = state.diagnostics

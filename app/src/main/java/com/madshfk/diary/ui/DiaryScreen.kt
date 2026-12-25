@@ -621,7 +621,7 @@ private fun CompactDateColumn(state: UiState, vm: DiaryViewModel) {
             .fillMaxHeight()
             .width(70.dp)
             .verticalScroll(rememberScrollState())
-            .padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 130.dp),
+            .padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = LocalBottomInset.current),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -704,40 +704,32 @@ private fun ParticipantRow(state: UiState, vm: DiaryViewModel, compact: Boolean)
             p?.name?.takeIf { it.isNotBlank() },
             p?.grade?.takeIf { it.isNotBlank() }?.let { "$it класс" }
         ).joinToString(" · ")
-        Text(
-            text = subtitle.ifEmpty { "Дневник" },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
         val fetchedAt = state.diaryFetchedAt ?: state.diary?.fetchedAt
-        when {
-            state.diaryLoading -> {
-                Text(
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = subtitle.ifEmpty { "Дневник" },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            when {
+                state.diaryLoading -> Text(
                     text = "обновление…",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.width(4.dp))
-            }
-            fetchedAt != null -> {
-                Text(
+                fetchedAt != null -> Text(
                     text = cacheUpdatedText(fetchedAt),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (state.diaryOffline) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.tertiary
                 )
-                Spacer(Modifier.width(4.dp))
-            }
-            state.diary?.fromCache == true -> {
-                Text(
+                state.diary?.fromCache == true -> Text(
                     text = "из кэша",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.tertiary
                 )
-                Spacer(Modifier.width(4.dp))
             }
         }
         ExpressiveIconButton(onClick = vm::refresh, modifier = Modifier.size(36.dp)) {
@@ -940,7 +932,7 @@ private fun DaySchedulePage(
                     start = 16.dp,
                     end = 16.dp,
                     top = topInset + 8.dp,
-                    bottom = 130.dp
+                    bottom = LocalBottomInset.current
                 ),
                 verticalArrangement = Arrangement.spacedBy(cardSpacing())
             ) {

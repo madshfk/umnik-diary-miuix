@@ -204,7 +204,7 @@ fun LessonExpandedOverlay(
 
                 Surface(
                     shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(16.dp)) {
@@ -212,13 +212,13 @@ fun LessonExpandedOverlay(
                             text = "Домашнее задание",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = lesson.homework ?: "Не задано",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -247,9 +247,13 @@ fun LessonExpandedOverlay(
                     )
                 }
 
-                if (lesson.periodMark?.isNotBlank() == true) {
+                val periodMark = lesson.periodMark?.trim().orEmpty()
+                if (periodMark.isNotEmpty() &&
+                    !periodMark.equals("false", ignoreCase = true) &&
+                    !periodMark.equals("true", ignoreCase = true)
+                ) {
                     Spacer(Modifier.height(14.dp))
-                    SectionBlock(title = "Итоговая оценка", text = lesson.periodMark)
+                    SectionBlock(title = "Итоговая оценка", text = periodMark)
                 }
 
                 Spacer(Modifier.height(32.dp))
@@ -262,7 +266,7 @@ fun LessonExpandedOverlay(
 private fun SectionBlock(title: String, text: String, error: Boolean = false) {
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp)) {

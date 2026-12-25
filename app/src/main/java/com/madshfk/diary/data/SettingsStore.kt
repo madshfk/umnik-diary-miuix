@@ -9,12 +9,24 @@ data class AppearanceSettings(
     val quickMode: Boolean = false,
     val compactMode: Boolean = false,
     val accent: String = "auto",
+    val customAccent: Int = 0xFF2F6BDE.toInt(),
     val fontScale: Float = 1f,
     val cardDensity: String = "normal",
     val remindersEnabled: Boolean = false,
     val blurTop: Boolean = true,
     val blurBottom: Boolean = true,
-    val customWallpaperVersion: Long = 0L
+    val customWallpaperVersion: Long = 0L,
+    // Расширенные настройки (для специалистов)
+    val themeMode: String = "system",
+    val headerSize: String = "normal",
+    val headerScrim: Float = 0.82f,
+    val blurTopHeight: Float = 16f,
+    val blurBottomHeight: Float = 10f,
+    val cardCorner: Float = 22f,
+    val cardSpacing: Float = 1f,
+    val cardOpacity: Float = 1f,
+    val dockLabels: Boolean = true,
+    val animations: Boolean = true
 )
 
 class SettingsStore(context: Context) {
@@ -27,12 +39,23 @@ class SettingsStore(context: Context) {
         quickMode = prefs.getBoolean("quick_mode", false),
         compactMode = prefs.getBoolean("compact_mode", false),
         accent = prefs.getString("accent", "auto") ?: "auto",
+        customAccent = prefs.getInt("custom_accent", 0xFF2F6BDE.toInt()),
         fontScale = prefs.getFloat("font_scale", 1f).coerceIn(0.8f, 1.4f),
         cardDensity = prefs.getString("card_density", "normal") ?: "normal",
         remindersEnabled = prefs.getBoolean("reminders_enabled", false),
         blurTop = prefs.getBoolean("blur_top", true),
         blurBottom = prefs.getBoolean("blur_bottom", true),
-        customWallpaperVersion = prefs.getLong("custom_wallpaper_version", 0L)
+        customWallpaperVersion = prefs.getLong("custom_wallpaper_version", 0L),
+        themeMode = prefs.getString("theme_mode", "system") ?: "system",
+        headerSize = prefs.getString("header_size", "normal") ?: "normal",
+        headerScrim = prefs.getFloat("header_scrim", 0.82f).coerceIn(0.2f, 1f),
+        blurTopHeight = prefs.getFloat("blur_top_height", 16f).coerceIn(0f, 40f),
+        blurBottomHeight = prefs.getFloat("blur_bottom_height", 10f).coerceIn(4f, 40f),
+        cardCorner = prefs.getFloat("card_corner", 22f).coerceIn(8f, 36f),
+        cardSpacing = prefs.getFloat("card_spacing", 1f).coerceIn(0.6f, 1.8f),
+        cardOpacity = prefs.getFloat("card_opacity", 1f).coerceIn(0.55f, 1f),
+        dockLabels = prefs.getBoolean("dock_labels", true),
+        animations = prefs.getBoolean("animations", true)
     )
 
     fun save(settings: AppearanceSettings) {
@@ -43,12 +66,23 @@ class SettingsStore(context: Context) {
             .putBoolean("quick_mode", settings.quickMode)
             .putBoolean("compact_mode", settings.compactMode)
             .putString("accent", settings.accent)
+            .putInt("custom_accent", settings.customAccent)
             .putFloat("font_scale", settings.fontScale.coerceIn(0.8f, 1.4f))
             .putString("card_density", settings.cardDensity)
             .putBoolean("reminders_enabled", settings.remindersEnabled)
             .putBoolean("blur_top", settings.blurTop)
             .putBoolean("blur_bottom", settings.blurBottom)
             .putLong("custom_wallpaper_version", settings.customWallpaperVersion)
+            .putString("theme_mode", settings.themeMode)
+            .putString("header_size", settings.headerSize)
+            .putFloat("header_scrim", settings.headerScrim.coerceIn(0.2f, 1f))
+            .putFloat("blur_top_height", settings.blurTopHeight.coerceIn(0f, 40f))
+            .putFloat("blur_bottom_height", settings.blurBottomHeight.coerceIn(4f, 40f))
+            .putFloat("card_corner", settings.cardCorner.coerceIn(8f, 36f))
+            .putFloat("card_spacing", settings.cardSpacing.coerceIn(0.6f, 1.8f))
+            .putFloat("card_opacity", settings.cardOpacity.coerceIn(0.55f, 1f))
+            .putBoolean("dock_labels", settings.dockLabels)
+            .putBoolean("animations", settings.animations)
             .apply()
     }
 }

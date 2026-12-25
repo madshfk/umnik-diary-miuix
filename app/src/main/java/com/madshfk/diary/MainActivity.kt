@@ -30,12 +30,7 @@ class MainActivity : ComponentActivity() {
                     vm.selectTab(initialTab)
                 }
             }
-            DiaryTheme(
-                paletteId = state.appearance.palette,
-                accentId = state.appearance.accent,
-                fontScale = state.appearance.fontScale,
-                cardDensity = state.appearance.cardDensity
-            ) {
+            DiaryTheme(appearance = state.appearance) {
                 if (state.loggedIn) {
                     MainScreen(state, vm)
                 } else {

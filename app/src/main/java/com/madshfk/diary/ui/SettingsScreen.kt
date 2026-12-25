@@ -6,12 +6,19 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,12 +30,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,14 +42,20 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import top.yukonga.miuix.kmp.basic.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +67,9 @@ import androidx.core.content.ContextCompat
 import com.madshfk.diary.DiaryViewModel
 import com.madshfk.diary.UiState
 import com.madshfk.diary.data.AppInfo
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -72,6 +87,30 @@ private val densityPresets = listOf(
     "spacious" to "Просторная"
 )
 
+private val themeModePresets = listOf(
+    "system" to "Система",
+    "light" to "Светлая",
+    "dark" to "Тёмная"
+)
+
+private val headerSizePresets = listOf(
+    "small" to "Меньше",
+    "normal" to "Нормально",
+    "large" to "Больше"
+)
+
+@Composable
+private fun diarySwitchColors() = SwitchDefaults.switchColors(
+    checkedThumbColor = MiuixTheme.colorScheme.onPrimary,
+    uncheckedThumbColor = MiuixTheme.colorScheme.onSurface,
+    checkedTrackColor = MiuixTheme.colorScheme.primary,
+    uncheckedTrackColor = MiuixTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+    disabledCheckedThumbColor = MiuixTheme.colorScheme.disabledOnPrimary,
+    disabledUncheckedThumbColor = MiuixTheme.colorScheme.disabledOnSecondary,
+    disabledCheckedTrackColor = MiuixTheme.colorScheme.disabledPrimary,
+    disabledUncheckedTrackColor = MiuixTheme.colorScheme.disabledSecondary
+)
+
 @Composable
 fun SettingsHeaderOverlay() {
     Box(
@@ -83,18 +122,20 @@ fun SettingsHeaderOverlay() {
     ) {
         Text(
             text = "Настройки",
-            style = MaterialTheme.typography.headlineSmall,
+            style = headerTextStyle(),
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
     val appearance = state.appearance
     val context = LocalContext.current
     val customWallpaper = rememberCustomWallpaperThumb(appearance.customWallpaperVersion)
+    var advancedExpanded by rememberSaveable { mutableStateOf(false) }
     val photoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
@@ -117,330 +158,719 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 8.dp, bottom = 130.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = topInset + 8.dp,
+            bottom = LocalBottomInset.current + 24.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-            item {
-                Column {
-                    SectionTitle("Цветовая схема")
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(paletteOptions, key = { it.id }) { palette ->
-                            PaletteSwatch(
-                                info = palette,
-                                selected = appearance.palette == palette.id,
-                                onClick = { vm.setPalette(palette.id) }
-                            )
-                        }
-                    }
-                }
-            }
-
-            item {
-                Column {
-                    SectionTitle("Обои")
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(wallpaperOptions, key = { it.id }) { wp ->
-                            WallpaperPreview(
-                                info = wp,
-                                selected = appearance.wallpaper == wp.id,
-                                onClick = { vm.setWallpaper(wp.id) }
-                            )
-                        }
-                        item(key = "custom") {
-                            CustomWallpaperPreview(
-                                thumb = customWallpaper,
-                                selected = appearance.wallpaper == "custom",
-                                onClick = { photoLauncher.launch("image/*") }
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { photoLauncher.launch("image/*") },
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(
-                            if (customWallpaper != null) "Заменить своё фото"
-                            else "Выбрать своё фото"
+        item {
+            Column {
+                SectionTitle("Цветовая схема")
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    paletteOptions.forEach { palette ->
+                        PaletteSwatch(
+                            info = palette,
+                            selected = appearance.palette == palette.id,
+                            onClick = { vm.setPalette(palette.id) }
                         )
                     }
                 }
             }
+        }
 
-            item {
-                Column {
-                    SectionTitle("Акцентный цвет")
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(accentOptions, key = { it.id }) { accent ->
-                            AccentSwatch(
-                                info = accent,
-                                selected = appearance.accent == accent.id,
-                                onClick = { vm.setAccent(accent.id) }
-                            )
-                        }
+        item {
+            Column {
+                SectionTitle("Обои")
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    wallpaperOptions.forEach { wp ->
+                        WallpaperPreview(
+                            info = wp,
+                            selected = appearance.wallpaper == wp.id,
+                            onClick = { vm.setWallpaper(wp.id) }
+                        )
                     }
-                    Spacer(Modifier.height(10.dp))
-                    AccentLivePreview()
+                    CustomWallpaperPreview(
+                        thumb = customWallpaper,
+                        selected = appearance.wallpaper == "custom",
+                        onClick = { photoLauncher.launch("image/*") }
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { photoLauncher.launch("image/*") },
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        if (customWallpaper != null) "Заменить своё фото"
+                        else "Выбрать своё фото"
+                    )
                 }
             }
+        }
 
-            item {
+        item {
+            Column {
+                SectionTitle("Акцентный цвет")
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    accentOptions.forEach { accent ->
+                        AccentSwatch(
+                            info = accent,
+                            selected = appearance.accent == accent.id,
+                            onClick = { vm.setAccent(accent.id) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Своя палитра — выберите любой акцент",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 2.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    customAccentColors.forEach { color ->
+                        val argb = color.toArgb()
+                        CustomAccentDot(
+                            color = color,
+                            selected = appearance.accent == "custom" && appearance.customAccent == argb,
+                            onClick = { vm.setCustomAccent(argb) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                AccentLivePreview()
+            }
+        }
+
+        item {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Text(
+                    text = "Размер шрифта",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "${(appearance.fontScale * 100).roundToInt()}% от обычного",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    fontPresets.forEach { (value, title) ->
+                        FilterChip(
+                            selected = abs(appearance.fontScale - value) < 0.01f,
+                            onClick = { vm.setFontScale(value) },
+                            label = { Text(title) },
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Пример текста дневника: Математика, урок 3",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        item {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Text(
+                    text = "Плотность карточек",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Меняет отступы внутри карточек, включая список оценок",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    densityPresets.forEach { (value, title) ->
+                        FilterChip(
+                            selected = appearance.cardDensity == value,
+                            onClick = { vm.setCardDensity(value) },
+                            label = { Text(title) },
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Напоминания о ДЗ",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "В 19:00 накануне, если на завтра есть невыполненное ДЗ или контрольная",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = appearance.remindersEnabled,
+                        onCheckedChange = { checked ->
+                            if (!checked) {
+                                vm.setRemindersEnabled(false)
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                vm.setRemindersEnabled(true)
+                            }
+                        },
+                        colors = diarySwitchColors()
+                    )
+                }
+            }
+        }
+
+        item {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Сила размытия",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (appearance.quickMode) "Отключено в быстром режиме"
+                            else "Размытие фона дока и краёв экрана",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = "${(appearance.blurStrength * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = appearance.blurStrength,
+                    onValueChange = vm::setBlurStrength,
+                    enabled = !appearance.quickMode,
+                    valueRange = 0f..1f,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Размытие сверху",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Градиентная дымка под заголовком",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = appearance.blurTop,
+                        onCheckedChange = vm::setBlurTop,
+                        enabled = !appearance.quickMode,
+                        colors = diarySwitchColors()
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Размытие снизу",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Градиентная дымка над доком",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = appearance.blurBottom,
+                        onCheckedChange = vm::setBlurBottom,
+                        enabled = !appearance.quickMode,
+                        colors = diarySwitchColors()
+                    )
+                }
+            }
+        }
+
+        item {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Быстрый режим",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Без размытия — меньше нагрузка и расход батареи",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = appearance.quickMode,
+                        onCheckedChange = vm::setQuickMode,
+                        colors = diarySwitchColors()
+                    )
+                }
+            }
+        }
+
+        item {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Компактный режим",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Даты колонкой слева, предмет открывается на весь экран",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = appearance.compactMode,
+                        onCheckedChange = vm::setCompactMode,
+                        colors = diarySwitchColors()
+                    )
+                }
+            }
+        }
+
+        item {
+            Column {
                 ExpressiveCard(
                     modifier = Modifier.fillMaxWidth(),
+                    onClick = { advancedExpanded = !advancedExpanded },
                     contentPadding = PaddingValues(16.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = "Размер шрифта",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "${(appearance.fontScale * 100).roundToInt()}% от обычного",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(fontPresets, key = { it.first }) { (value, title) ->
-                            FilterChip(
-                                selected = abs(appearance.fontScale - value) < 0.01f,
-                                onClick = { vm.setFontScale(value) },
-                                label = { Text(title) },
-                                shape = RoundedCornerShape(14.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Пример текста дневника: Математика, урок 3",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            item {
-                ExpressiveCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp)
-                ) {
-                    Text(
-                        text = "Плотность карточек",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "Меняет отступы внутри карточек, включая список оценок",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(densityPresets, key = { it.first }) { (value, title) ->
-                            FilterChip(
-                                selected = appearance.cardDensity == value,
-                                onClick = { vm.setCardDensity(value) },
-                                label = { Text(title) },
-                                shape = RoundedCornerShape(14.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            item {
-                ExpressiveCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Напоминания о ДЗ",
+                                text = "Расширенные настройки",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "В 19:00 накануне, если на завтра есть невыполненное ДЗ или контрольная",
+                                text = "Тема, заголовок, высота размытия, форма карточек, док и анимации",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Switch(
-                            checked = appearance.remindersEnabled,
-                            onCheckedChange = { checked ->
-                                if (!checked) {
-                                    vm.setRemindersEnabled(false)
-                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.POST_NOTIFICATIONS
-                                    ) != PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    vm.setRemindersEnabled(true)
-                                }
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (advancedExpanded) "Свернуть" else "Развернуть",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.graphicsLayer {
+                                rotationZ = if (advancedExpanded) 180f else 0f
                             }
                         )
                     }
                 }
-            }
-
-            item {
-                ExpressiveCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp)
+                AnimatedVisibility(
+                    visible = advancedExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Сила размытия",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = if (appearance.quickMode) "Отключено в быстром режиме"
-                                else "Размытие фона дока и краёв экрана",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Text(
-                            text = "${(appearance.blurStrength * 100).roundToInt()}%",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
+                    Column(
+                        modifier = Modifier.padding(top = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AdvancedThemeCard(
+                            themeMode = appearance.themeMode,
+                            onThemeMode = vm::setThemeMode
                         )
-                    }
-                    Slider(
-                        value = appearance.blurStrength,
-                        onValueChange = vm::setBlurStrength,
-                        enabled = !appearance.quickMode,
-                        valueRange = 0f..1f,
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Размытие сверху",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Градиентная дымка под заголовком",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Switch(
-                            checked = appearance.blurTop,
-                            onCheckedChange = vm::setBlurTop,
-                            enabled = !appearance.quickMode
+                        AdvancedHeaderCard(
+                            state = state,
+                            vm = vm
                         )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Размытие снизу",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Градиентная дымка над доком",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Switch(
-                            checked = appearance.blurBottom,
-                            onCheckedChange = vm::setBlurBottom,
-                            enabled = !appearance.quickMode
+                        AdvancedBlurCard(
+                            appearance = appearance,
+                            vm = vm
+                        )
+                        AdvancedCardsCard(
+                            appearance = appearance,
+                            vm = vm
+                        )
+                        AdvancedDockCard(
+                            appearance = appearance,
+                            vm = vm
                         )
                     }
                 }
             }
+        }
 
-            item {
-                ExpressiveCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Быстрый режим",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "Без размытия — меньше нагрузка и расход батареи",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Switch(
-                            checked = appearance.quickMode,
-                            onCheckedChange = vm::setQuickMode
-                        )
-                    }
-                }
-            }
+        item {
+            Text(
+                text = "Умник Дневник · версия ${AppInfo.VERSION}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+            )
+        }
+    }
+}
 
-            item {
-                ExpressiveCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Компактный режим",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "Даты колонкой слева, предмет открывается на весь экран",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Switch(
-                            checked = appearance.compactMode,
-                            onCheckedChange = vm::setCompactMode
-                        )
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = "Умник Дневник · версия ${AppInfo.VERSION}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AdvancedThemeCard(
+    themeMode: String,
+    onThemeMode: (String) -> Unit
+) {
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Text(
+            text = "Тема оформления",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Принудительно светлая или тёмная, либо как в системе",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            themeModePresets.forEach { (value, title) ->
+                FilterChip(
+                    selected = themeMode == value,
+                    onClick = { onThemeMode(value) },
+                    label = { Text(title) },
+                    shape = RoundedCornerShape(14.dp)
                 )
             }
+        }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AdvancedHeaderCard(
+    state: UiState,
+    vm: DiaryViewModel
+) {
+    val appearance = state.appearance
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Text(
+            text = "Заголовок экрана",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Размер и плотность подложки под заголовком",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            headerSizePresets.forEach { (value, title) ->
+                FilterChip(
+                    selected = appearance.headerSize == value,
+                    onClick = { vm.setHeaderSize(value) },
+                    label = { Text(title) },
+                    shape = RoundedCornerShape(14.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        SettingSliderRow(
+            title = "Плотность подложки заголовка",
+            subtitle = "Непрозрачность фона под заголовком",
+            valueText = "${(appearance.headerScrim * 100).roundToInt()}%",
+            value = appearance.headerScrim,
+            range = 0.2f..1f,
+            onChange = vm::setHeaderScrim
+        )
+    }
+}
+
+@Composable
+private fun AdvancedBlurCard(
+    appearance: com.madshfk.diary.data.AppearanceSettings,
+    vm: DiaryViewModel
+) {
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Text(
+            text = "Высота размытия",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "В процентах от высоты экрана",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        SettingSliderRow(
+            title = "Сверху",
+            subtitle = "Полоса размытия под шапкой",
+            valueText = "${appearance.blurTopHeight.roundToInt()}%",
+            value = appearance.blurTopHeight,
+            range = 0f..40f,
+            onChange = vm::setBlurTopHeight
+        )
+        SettingSliderRow(
+            title = "Снизу",
+            subtitle = "Полоса размытия над доком",
+            valueText = "${appearance.blurBottomHeight.roundToInt()}%",
+            value = appearance.blurBottomHeight,
+            range = 4f..40f,
+            onChange = vm::setBlurBottomHeight
+        )
+    }
+}
+
+@Composable
+private fun AdvancedCardsCard(
+    appearance: com.madshfk.diary.data.AppearanceSettings,
+    vm: DiaryViewModel
+) {
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Text(
+            text = "Карточки",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Форма, отступы и прозрачность",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        SettingSliderRow(
+            title = "Скругление",
+            subtitle = "Радиус углов карточек",
+            valueText = "${appearance.cardCorner.roundToInt()} dp",
+            value = appearance.cardCorner,
+            range = 8f..36f,
+            onChange = vm::setCardCorner
+        )
+        SettingSliderRow(
+            title = "Отступ между карточками",
+            subtitle = "Множитель расстояния в списках",
+            valueText = String.format(Locale.US, "%.1f×", appearance.cardSpacing),
+            value = appearance.cardSpacing,
+            range = 0.6f..1.8f,
+            onChange = vm::setCardSpacing
+        )
+        SettingSliderRow(
+            title = "Прозрачность карточек",
+            subtitle = "Можно сделать карточки полупрозрачными",
+            valueText = "${(appearance.cardOpacity * 100).roundToInt()}%",
+            value = appearance.cardOpacity,
+            range = 0.55f..1f,
+            onChange = vm::setCardOpacity
+        )
+    }
+}
+
+@Composable
+private fun AdvancedDockCard(
+    appearance: com.madshfk.diary.data.AppearanceSettings,
+    vm: DiaryViewModel
+) {
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Text(
+            text = "Док и анимации",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Подписи в доке",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Показывать названия разделов под иконками",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = appearance.dockLabels,
+                onCheckedChange = vm::setDockLabels,
+                colors = diarySwitchColors()
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Анимации",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Переходы вкладок и появление карточек",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = appearance.animations,
+                onCheckedChange = vm::setAnimations,
+                colors = diarySwitchColors()
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = vm::resetAdvancedAppearance,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("Сбросить расширенные настройки")
+        }
+    }
+}
+
+@Composable
+private fun SettingSliderRow(
+    title: String,
+    subtitle: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit
+) {
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            text = valueText,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold
+        )
+    }
+    Slider(
+        value = value,
+        onValueChange = onChange,
+        valueRange = range,
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
+    )
 }
 
 @Composable
@@ -505,6 +935,37 @@ private fun AccentLivePreview() {
 }
 
 @Composable
+private fun CustomAccentDot(
+    color: Color,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .bouncyClickable(pressedScale = 0.88f, onClick = onClick)
+            .clip(CircleShape)
+            .background(color)
+            .border(
+                width = if (selected) 3.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.outlineVariant,
+                shape = CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Icon(
+                Icons.Default.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun AccentSwatch(
     info: AccentInfo,
     selected: Boolean,
@@ -521,13 +982,13 @@ private fun AccentSwatch(
     }
     Column(
         modifier = Modifier
-            .width(72.dp)
+            .width(68.dp)
             .bouncyClickable(pressedScale = 0.9f, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(Brush.sweepGradient(colors))
                 .border(
@@ -586,13 +1047,13 @@ private fun PaletteSwatch(
 ) {
     Column(
         modifier = Modifier
-            .width(74.dp)
+            .width(72.dp)
             .bouncyClickable(pressedScale = 0.9f, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(52.dp)
                 .clip(CircleShape)
                 .background(Brush.sweepGradient(info.preview))
                 .border(
@@ -626,7 +1087,8 @@ private fun PaletteSwatch(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -639,20 +1101,21 @@ private fun CustomWallpaperPreview(
 ) {
     Column(
         modifier = Modifier
-            .width(104.dp)
-            .bouncyClickable(pressedScale = 0.93f, onClick = onClick)
+            .width(84.dp)
+            .bouncyClickable(pressedScale = 0.93f, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(70.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .height(58.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
                 .border(
                     width = if (selected) 3.dp else 1.dp,
                     color = if (selected) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.outlineVariant,
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(16.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -673,7 +1136,7 @@ private fun CustomWallpaperPreview(
             if (selected) {
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(24.dp)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.42f)),
                     contentAlignment = Alignment.Center
@@ -682,7 +1145,7 @@ private fun CustomWallpaperPreview(
                         Icons.Default.Check,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
@@ -693,7 +1156,8 @@ private fun CustomWallpaperPreview(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -706,14 +1170,15 @@ private fun WallpaperPreview(
 ) {
     Column(
         modifier = Modifier
-            .width(104.dp)
-            .bouncyClickable(pressedScale = 0.93f, onClick = onClick)
+            .width(84.dp)
+            .bouncyClickable(pressedScale = 0.93f, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(70.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .height(58.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .then(
                     if (info.colors.isEmpty()) {
                         Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
@@ -727,14 +1192,14 @@ private fun WallpaperPreview(
                     width = if (selected) 3.dp else 1.dp,
                     color = if (selected) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.outlineVariant,
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(16.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
             if (selected) {
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(24.dp)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.42f)),
                     contentAlignment = Alignment.Center
@@ -743,7 +1208,7 @@ private fun WallpaperPreview(
                         Icons.Default.Check,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
@@ -754,7 +1219,8 @@ private fun WallpaperPreview(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

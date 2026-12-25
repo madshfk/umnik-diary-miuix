@@ -24,28 +24,29 @@ fun FloatingDock(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     backdrop: Backdrop?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showLabels: Boolean = true
 ) {
-    val items = remember {
+    val items = remember(showLabels) {
         listOf(
             GlassNavigationItem(
                 icon = MiuixIcons.Symbol.Book.toImageVector(),
-                label = "Дневник",
+                label = if (showLabels) "Дневник" else "",
                 contentDescription = "Дневник"
             ),
             GlassNavigationItem(
                 icon = MiuixIcons.Symbol.Starred.toImageVector(),
-                label = "Оценки",
+                label = if (showLabels) "Оценки" else "",
                 contentDescription = "Оценки"
             ),
             GlassNavigationItem(
                 icon = MiuixIcons.Symbol.Profile.toImageVector(),
-                label = "Профиль",
+                label = if (showLabels) "Профиль" else "",
                 contentDescription = "Профиль"
             ),
             GlassNavigationItem(
                 icon = MiuixIcons.Symbol.Settings.toImageVector(),
-                label = "Настройки",
+                label = if (showLabels) "Настройки" else "",
                 contentDescription = "Настройки"
             )
         )
