@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -27,13 +28,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,18 +41,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.Button as MiuixButton
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.Surface as MiuixSurface
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.SmoothRoundedCornerShape
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import java.text.SimpleDateFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -145,15 +145,18 @@ fun OfflineBanner(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.94f)
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(start = 12.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+        colors = CardDefaults.defaultColors(
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.94f),
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        )
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
@@ -181,9 +184,11 @@ fun OfflineBanner(
                     )
                 }
             }
-            TextButton(onClick = onRetry) {
-                Text("Повторить")
-            }
+            TextButton(
+                text = "Повторить",
+                onClick = onRetry,
+                colors = ButtonDefaults.textButtonColorsPrimary()
+            )
         }
     }
 }
@@ -243,11 +248,9 @@ fun ExpressiveIconButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val source = remember { MutableInteractionSource() }
     IconButton(
         onClick = onClick,
-        modifier = modifier.pressScale(source, 0.86f),
-        interactionSource = source,
+        modifier = modifier,
         content = content
     )
 }
@@ -256,17 +259,12 @@ fun ExpressiveIconButton(
 fun ExpressiveCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    color: Color = MiuixTheme.colorScheme.surface,
-    shape: Shape = SmoothRoundedCornerShape(16.dp),
+    color: Color = Color.Unspecified,
+    cornerRadius: Dp = 22.dp,
     contentPadding: PaddingValues = PaddingValues(14.dp),
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val clickModifier = if (onClick != null) {
-        Modifier.bouncyClickable(onClick = onClick)
-    } else {
-        Modifier
-    }
     val scale = cardDensityScale(LocalCardDensity.current)
     val ld = LocalLayoutDirection.current
     val padding = if (scale == 1f) {
@@ -279,30 +277,19 @@ fun ExpressiveCard(
             bottom = contentPadding.calculateBottomPadding() * scale
         )
     }
-    if (border == null) {
-        MiuixCard(
-            modifier = modifier.then(clickModifier),
-            cornerRadius = 16.dp,
-            color = color
-        ) {
-            Column(
-                modifier = Modifier.padding(padding),
-                content = content
-            )
-        }
-    } else {
-        MiuixSurface(
-            modifier = modifier.then(clickModifier),
-            shape = shape,
-            color = color,
-            border = border
-        ) {
-            Column(
-                modifier = Modifier.padding(padding),
-                content = content
-            )
-        }
-    }
+    val cardColor = if (color == Color.Unspecified) MiuixTheme.colorScheme.surfaceContainer else color
+    val shape = RoundedCornerShape(cornerRadius)
+    Card(
+        modifier = modifier.then(
+            if (border != null) Modifier.border(border, shape) else Modifier
+        ),
+        cornerRadius = cornerRadius,
+        insideMargin = padding,
+        colors = CardDefaults.defaultColors(color = cardColor),
+        pressFeedbackType = if (onClick != null) PressFeedbackType.Sink else PressFeedbackType.None,
+        onClick = onClick,
+        content = content
+    )
 }
 
 @Composable
@@ -360,7 +347,6 @@ fun MarkChip(mark: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun ErrorBox(message: String, onRetry: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -374,12 +360,15 @@ fun ErrorBox(message: String, onRetry: () -> Unit) {
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(12.dp))
-            MiuixButton(
-                text = "Повторить",
+            Button(
                 onClick = onRetry,
-                submit = true,
-                modifier = Modifier.pressScale(source)
-            )
+                colors = ButtonDefaults.buttonColorsPrimary()
+            ) {
+                Text(
+                    text = "Повторить",
+                    color = MiuixTheme.colorScheme.onPrimary
+                )
+            }
         }
     }
 }

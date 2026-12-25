@@ -12,8 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,8 +28,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.madshfk.diary.DiaryViewModel
 import com.madshfk.diary.UiState
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
 @Composable
 fun MainScreen(state: UiState, vm: DiaryViewModel) {
@@ -39,7 +37,9 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
     BackHandler(enabled = state.tab != 0 && expanded == null) { vm.selectTab(0) }
     LaunchedEffect(state.tab) { expanded = null }
 
-    val hazeState = remember { HazeState() }
+    // Miuix LayerBackdrop: the content below is captured once and sampled by the glass dock
+    // and by the edge blur strips.
+    val backdrop = rememberLayerBackdrop()
     val appearance = state.appearance
     val quickMode = appearance.quickMode
     var onlyUnfinished by rememberSaveable { mutableStateOf(false) }
@@ -53,11 +53,11 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Content scrolls beneath the headers and the dock, and is captured as the blur source.
+        // Scrollable content lives inside the backdrop layer that the glass dock refracts.
         Box(
             Modifier
                 .fillMaxSize()
-                .then(if (quickMode) Modifier else Modifier.haze(hazeState))
+                .layerBackdrop(backdrop)
         ) {
             WallpaperBackground(
                 wallpaperId = appearance.wallpaper,
@@ -100,10 +100,10 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
             }
         }
 
-        // Gradient blur along screen edges (fades to sharp content toward the middle).
+        // Miuix progressive blur along screen edges (fades to sharp content toward the middle).
         if (appearance.blurBottom) {
             EdgeBlurStrip(
-                hazeState = hazeState,
+                backdrop = backdrop,
                 isTop = false,
                 heightPx = bottomBlurPx,
                 blurStrength = appearance.blurStrength,
@@ -113,7 +113,7 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
         }
         if (appearance.blurTop) {
             EdgeBlurStrip(
-                hazeState = hazeState,
+                backdrop = backdrop,
                 isTop = true,
                 heightPx = headerHeightPx,
                 blurStrength = appearance.blurStrength,
@@ -149,16 +149,12 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
             }
         }
 
+        // Miuix liquid-glass navigation bar; handles its own bottom inset padding.
         FloatingDock(
             selectedIndex = state.tab,
             onSelect = vm::selectTab,
-            hazeState = hazeState,
-            blurStrength = appearance.blurStrength,
-            quickMode = quickMode,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 10.dp)
+            backdrop = backdrop,
+            modifier = Modifier.align(Alignment.BottomCenter)
         )
 
         val exp = expanded

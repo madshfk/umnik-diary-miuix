@@ -11,7 +11,7 @@
         android:id="@+id/widget_schedule_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Умник Дневник Miuix"
+        android:text="Умник Дневник"
         android:textColor="#E6FFFFFF"
         android:textSize="11sp"
         android:textStyle="bold" />

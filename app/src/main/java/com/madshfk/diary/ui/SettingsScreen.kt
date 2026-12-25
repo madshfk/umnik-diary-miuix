@@ -32,8 +32,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,16 +50,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.madshfk.diary.DiaryViewModel
 import com.madshfk.diary.UiState
 import com.madshfk.diary.data.AppInfo
-import top.yukonga.miuix.kmp.basic.Button as MiuixButton
-import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Switch
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -159,12 +157,15 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    MiuixButton(
-                        text = if (customWallpaper != null) "Заменить своё фото"
-                        else "Выбрать своё фото",
+                    OutlinedButton(
                         onClick = { photoLauncher.launch("image/*") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(
+                            if (customWallpaper != null) "Заменить своё фото"
+                            else "Выбрать своё фото"
+                        )
+                    }
                 }
             }
 
@@ -323,12 +324,11 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    MiuixSlider(
-                        progress = appearance.blurStrength,
-                        onProgressChange = vm::setBlurStrength,
+                    Slider(
+                        value = appearance.blurStrength,
+                        onValueChange = vm::setBlurStrength,
                         enabled = !appearance.quickMode,
-                        minValue = 0f,
-                        maxValue = 1f,
+                        valueRange = 0f..1f,
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                     )
                     Spacer(Modifier.height(4.dp))
@@ -434,7 +434,7 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
 
             item {
                 Text(
-                    text = "Умник Дневник Miuix · версия ${AppInfo.VERSION}",
+                    text = "Умник Дневник · версия ${AppInfo.VERSION}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp, top = 4.dp)
@@ -569,10 +569,12 @@ private fun AccentSwatch(
 
 @Composable
 private fun SectionTitle(text: String) {
-    SmallTitle(
+    Text(
         text = text,
-        textColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        insideMargin = DpSize(2.dp, 0.dp)
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 2.dp)
     )
 }
 

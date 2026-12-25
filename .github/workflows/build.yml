@@ -24,7 +24,7 @@ jobs:
               -keystore keystore/release.jks \
               -alias diary -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass diarypass123 -keypass diarypass123 \
-              -dname "CN=Umnik Diary Miuix, O=Umnik Diary Miuix, C=RU"
+              -dname "CN=Umnik Diary, O=Umnik Diary, C=RU"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add keystore/release.jks
@@ -32,16 +32,21 @@ jobs:
             git push origin HEAD:main
           fi
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
+
+      - name: Set up Android SDK platform 37.2
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" >/dev/null 2>&1 || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.11.1'
+          gradle-version: '9.9.3'
 
       - name: Build release APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace

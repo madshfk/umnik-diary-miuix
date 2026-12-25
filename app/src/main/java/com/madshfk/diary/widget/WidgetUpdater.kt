@@ -120,7 +120,7 @@ object WidgetUpdater {
         }
 
         val views = RemoteViews(context.packageName, R.layout.widget_schedule)
-        views.setTextViewText(R.id.widget_schedule_title, "Умник Дневник Miuix")
+        views.setTextViewText(R.id.widget_schedule_title, "Умник Дневник")
         views.setTextViewText(R.id.widget_schedule_subtitle, subtitle)
         views.setTextViewText(R.id.widget_schedule_body, body)
         if (homeworkText.isBlank()) {
