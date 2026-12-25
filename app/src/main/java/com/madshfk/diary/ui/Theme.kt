@@ -201,11 +201,12 @@ fun DiaryTheme(
     val scale = fontScale.coerceIn(0.75f, 1.5f)
     MiuixTheme(controller = controller) {
         val miuixColors = MiuixTheme.colorScheme
+        val miuixTextStyles = MiuixTheme.textStyles
         val materialColors = remember(miuixColors, dark) {
             materialColorsFromMiuix(miuixColors, dark)
         }
-        val materialTypography = remember(MiuixTheme.textStyles) {
-            materialTypographyFromMiuix(MiuixTheme.textStyles)
+        val materialTypography = remember(miuixTextStyles) {
+            materialTypographyFromMiuix(miuixTextStyles)
         }
         MaterialTheme(
             colorScheme = materialColors,
