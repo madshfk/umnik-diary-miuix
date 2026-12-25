@@ -104,7 +104,7 @@ private fun diarySwitchColors() = SwitchDefaults.switchColors(
     checkedThumbColor = MiuixTheme.colorScheme.onPrimary,
     uncheckedThumbColor = MiuixTheme.colorScheme.onSurface,
     checkedTrackColor = MiuixTheme.colorScheme.primary,
-    uncheckedTrackColor = MiuixTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+    uncheckedTrackColor = MiuixTheme.colorScheme.onSurfaceContainerVariant.copy(alpha = 0.32f),
     disabledCheckedThumbColor = MiuixTheme.colorScheme.disabledOnPrimary,
     disabledUncheckedThumbColor = MiuixTheme.colorScheme.disabledOnSecondary,
     disabledCheckedTrackColor = MiuixTheme.colorScheme.disabledPrimary,
