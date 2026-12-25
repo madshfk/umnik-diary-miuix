@@ -1,0 +1,1307 @@
+package com.madshfk.diary.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.Checkbox
+import com.madshfk.diary.DiaryViewModel
+import com.madshfk.diary.UiState
+import com.madshfk.diary.data.HomeworkStatus
+import com.madshfk.diary.data.Lesson
+import com.madshfk.diary.data.LocalLesson
+import com.madshfk.diary.data.homeworkKey
+import com.madshfk.diary.data.mondayOf
+import com.madshfk.diary.data.parseLessonTime
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+
+@Composable
+fun DiaryHeaderOverlay(
+    state: UiState,
+    vm: DiaryViewModel,
+    onlyUnfinished: Boolean,
+    onToggleUnfinished: () -> Unit
+) {
+    val compact = state.appearance.compactMode
+    var showOverdue by rememberSaveable { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val overdue = remember(state.storedLessons, state.homeworkStatuses, state.selectedGuid, today) {
+        val guid = state.selectedGuid
+        state.storedLessons.filter { item ->
+            val hw = item.homework
+            hw != null && hw.isNotBlank() && item.date.isBefore(today) &&
+                (state.homeworkStatuses[homeworkKey(guid, item.date, item.number, item.subject)]
+                    ?: HomeworkStatus.TODO) != HomeworkStatus.DONE
+        }.sortedWith(compareBy({ it.date }, { it.number ?: Int.MAX_VALUE }))
+    }
+    val offline = state.diaryOffline || state.diary?.offline == true
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+    ) {
+        WeekHeader(state, vm)
+        if (offline) {
+            OfflineBanner(
+                message = state.diaryOfflineMessage ?: state.diary?.offlineMessage,
+                fetchedAt = state.diaryFetchedAt ?: state.diary?.fetchedAt,
+                onRetry = vm::refresh
+            )
+        }
+        if (!compact) {
+            SwipeableDateStrip(state, vm)
+            Spacer(Modifier.height(4.dp))
+            ParticipantRow(state, vm, compact = false)
+            DiaryControls(
+                onlyUnfinished = onlyUnfinished,
+                onToggleUnfinished = onToggleUnfinished,
+                overdueCount = overdue.size,
+                onShowOverdue = { showOverdue = true }
+            )
+        }
+    }
+
+    if (showOverdue) {
+        OverdueSheet(
+            overdue = overdue,
+            state = state,
+            vm = vm,
+            onClose = { showOverdue = false },
+            onOpenDate = { date ->
+                showOverdue = false
+                vm.selectDate(date)
+            }
+        )
+    }
+}
+
+@Composable
+fun DiaryScreen(
+    state: UiState,
+    vm: DiaryViewModel,
+    topInset: Dp = 0.dp,
+    onlyUnfinished: Boolean = false,
+    onToggleUnfinished: () -> Unit = {},
+    onLessonClick: (Lesson, Rect) -> Unit = { _, _ -> }
+) {
+    val compact = state.appearance.compactMode
+    var showOverdue by rememberSaveable { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val overdue = remember(state.storedLessons, state.homeworkStatuses, state.selectedGuid, today) {
+        val guid = state.selectedGuid
+        state.storedLessons.filter { item ->
+            val hw = item.homework
+            hw != null && hw.isNotBlank() && item.date.isBefore(today) &&
+                (state.homeworkStatuses[homeworkKey(guid, item.date, item.number, item.subject)]
+                    ?: HomeworkStatus.TODO) != HomeworkStatus.DONE
+        }.sortedWith(compareBy({ it.date }, { it.number ?: Int.MAX_VALUE }))
+    }
+    if (compact) {
+        Column(Modifier.fillMaxSize()) {
+            Spacer(Modifier.height(topInset))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                CompactDateColumn(state, vm)
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    ParticipantRow(state, vm, compact = true)
+                    DiaryControls(
+                        onlyUnfinished = onlyUnfinished,
+                        onToggleUnfinished = onToggleUnfinished,
+                        overdueCount = overdue.size,
+                        onShowOverdue = { showOverdue = true }
+                    )
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
+                        SwipeableSchedule(state, vm, onLessonClick, onlyUnfinished, 0.dp)
+                    }
+                }
+            }
+        }
+    } else {
+        Box(Modifier.fillMaxSize()) {
+            SwipeableSchedule(state, vm, onLessonClick, onlyUnfinished, topInset)
+        }
+    }
+
+    if (showOverdue) {
+        OverdueSheet(
+            overdue = overdue,
+            state = state,
+            vm = vm,
+            onClose = { showOverdue = false },
+            onOpenDate = { date ->
+                showOverdue = false
+                vm.selectDate(date)
+            }
+        )
+    }
+}
+
+@Composable
+private fun DiaryControls(
+    onlyUnfinished: Boolean,
+    onToggleUnfinished: () -> Unit,
+    overdueCount: Int,
+    onShowOverdue: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FilterChip(
+            selected = onlyUnfinished,
+            onClick = onToggleUnfinished,
+            label = { Text("Только невыполненные", maxLines = 1) },
+            shape = RoundedCornerShape(14.dp)
+        )
+        FilterChip(
+            selected = false,
+            onClick = onShowOverdue,
+            label = {
+                Text(
+                    if (overdueCount > 0) "Просрочено: $overdueCount" else "Просрочено",
+                    maxLines = 1
+                )
+            },
+            shape = RoundedCornerShape(14.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OverdueSheet(
+    overdue: List<LocalLesson>,
+    state: UiState,
+    vm: DiaryViewModel,
+    onClose: () -> Unit,
+    onOpenDate: (LocalDate) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            Text(
+                text = "Просроченное ДЗ",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (overdue.isEmpty()) "Просроченных заданий нет"
+                else "Не выполнено заданий: ${overdue.size}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(10.dp))
+            if (overdue.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    items(
+                        items = overdue,
+                        key = { "${it.date}_${it.number}_${it.subject}" }
+                    ) { item ->
+                        val status = state.homeworkStatuses[
+                            homeworkKey(state.selectedGuid, item.date, item.number, item.subject)
+                        ] ?: HomeworkStatus.TODO
+                        ExpressiveCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { onOpenDate(item.date) },
+                            contentPadding = PaddingValues(10.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = status == HomeworkStatus.DONE,
+                                    onCheckedChange = { checked ->
+                                        vm.setHomeworkDone(item.date, item.number, item.subject, checked)
+                                    }
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${shortDateText(item.date)} · ${item.subject}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    item.homework?.let { hw ->
+                                        Text(
+                                            text = hw,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (status == HomeworkStatus.DOING) {
+                                        Text(
+                                            text = "в работе",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.tertiary
+                                        )
+                                    }
+                                }
+                                TextButton(
+                                    onClick = {
+                                        vm.toggleHomeworkDoing(item.date, item.number, item.subject)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) {
+                                    Text(
+                                        text = if (status == HomeworkStatus.DOING) "✓" else "В работе",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+private fun shortDateText(date: LocalDate): String =
+    "${date.dayOfMonth} ${monthNameGenitive(date.monthValue)}"
+
+@Composable
+private fun WeekHeader(state: UiState, vm: DiaryViewModel) {
+    val todayMonday = remember { mondayOf(LocalDate.now()) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ExpressiveIconButton(onClick = vm::prevWeek) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Предыдущая неделя")
+        }
+        AnimatedContent(
+            targetState = state.weekStart,
+            transitionSpec = {
+                val forward = targetState.isAfter(initialState)
+                (slideInHorizontally(animationSpec = tween(280)) { if (forward) it / 2 else -it / 2 } +
+                    fadeIn(animationSpec = tween(220))) togetherWith
+                    (slideOutHorizontally(animationSpec = tween(280)) { if (forward) -it / 2 else it / 2 } +
+                        fadeOut(animationSpec = tween(160)))
+            },
+            modifier = Modifier.weight(1f),
+            label = "weekHeader"
+        ) { week ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = weekRangeText(week),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+                val today = LocalDate.now()
+                if (week == todayMonday && state.selectedDate == today) {
+                    Text(
+                        text = "Сегодня",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                } else {
+                    TextButton(
+                        onClick = vm::goToday,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(24.dp)
+                    ) {
+                        Text("Сегодня", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+        ExpressiveIconButton(onClick = vm::nextWeek) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = "Следующая неделя"
+            )
+        }
+    }
+}
+
+@Composable
+private fun SwipeableDateStrip(state: UiState, vm: DiaryViewModel) {
+    val haptic = LocalHapticFeedback.current
+    val selectedIndex = ChronoUnit.DAYS
+        .between(state.weekStart, state.selectedDate)
+        .toInt().coerceIn(0, 6)
+    var indicatorValue by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var pressed by remember { mutableStateOf(false) }
+    var dragging by remember { mutableStateOf(false) }
+    var hoveredIndex by remember { mutableStateOf(selectedIndex) }
+    val primary = MaterialTheme.colorScheme.primary
+    val activeIndex = if (pressed) hoveredIndex else selectedIndex
+
+    // The pill follows the selected day and springs to the pressed day,
+    // then tracks the finger directly while scrubbing (like the dock outline).
+    LaunchedEffect(pressed, dragging, selectedIndex, hoveredIndex) {
+        if (!dragging) {
+            val target = (if (pressed) hoveredIndex else selectedIndex).toFloat()
+            animate(
+                initialValue = indicatorValue,
+                targetValue = target,
+                animationSpec = spring(
+                    dampingRatio = 0.62f,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) { value, _ -> indicatorValue = value }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .padding(horizontal = 8.dp)
+            .pointerInput(state.weekStart) {
+                val count = 7
+                val slot = size.width.toFloat() / count
+                fun positionForX(x: Float): Float =
+                    (x / slot - 0.5f).coerceIn(0f, (count - 1).toFloat())
+                fun indexForX(x: Float): Int =
+                    (x / slot).toInt().coerceIn(0, count - 1)
+                val weekStart = state.weekStart
+
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    pressed = true
+                    dragging = false
+                    hoveredIndex = indexForX(down.position.x)
+                    var didDrag = false
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (change.changedToUpIgnoreConsumed() || !change.pressed) {
+                                val targetIndex = indexForX(change.position.x)
+                                hoveredIndex = targetIndex
+                                pressed = false
+                                dragging = false
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.selectDate(weekStart.plusDays(targetIndex.toLong()))
+                                break
+                            }
+                            val totalDx = change.position.x - down.position.x
+                            if (!didDrag && abs(totalDx) > viewConfiguration.touchSlop) {
+                                didDrag = true
+                                dragging = true
+                                hoveredIndex = indexForX(change.position.x)
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            if (didDrag) {
+                                indicatorValue = positionForX(change.position.x)
+                                val newHover = indexForX(change.position.x)
+                                if (newHover != hoveredIndex) {
+                                    hoveredIndex = newHover
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                change.consume()
+                            }
+                        }
+                    } finally {
+                        pressed = false
+                        dragging = false
+                    }
+                }
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val slot = size.width / 7f
+            val pillW = (slot - 6.dp.toPx()).coerceAtLeast(8.dp.toPx())
+            val pillH = 46.dp.toPx()
+            val centerX = slot * (indicatorValue + 0.5f)
+            val left = centerX - pillW / 2f
+            val top = (size.height - pillH) / 2f
+            drawRoundRect(
+                color = primary,
+                topLeft = Offset(left, top),
+                size = Size(pillW, pillH),
+                cornerRadius = CornerRadius(pillH / 2f, pillH / 2f)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            for (i in 0 until 7) {
+                val date = state.weekStart.plusDays(i.toLong())
+                DayChip(
+                    date = date,
+                    active = i == activeIndex,
+                    isToday = date == LocalDate.now(),
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayChip(
+    date: LocalDate,
+    active: Boolean,
+    isToday: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val fg by animateColorAsState(
+        targetValue = if (active) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onSurface,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "dayFg"
+    )
+    val weekdayColor by animateColorAsState(
+        targetValue = when {
+            active -> MaterialTheme.colorScheme.onPrimary
+            date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY ->
+                MaterialTheme.colorScheme.error
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "dayWeekdayFg"
+    )
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = modifier
+            .padding(horizontal = 2.dp, vertical = 5.dp)
+            .then(
+                if (isToday && !active) {
+                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
+                } else {
+                    Modifier
+                }
+            )
+            .semantics {
+                contentDescription = dayFullText(date)
+                role = Role.Tab
+                selected = active
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = shortWeekday(date.dayOfWeek),
+            style = MaterialTheme.typography.labelSmall,
+            color = weekdayColor
+        )
+        Text(
+            text = date.dayOfMonth.toString(),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = if (active || isToday) FontWeight.Bold else FontWeight.Normal,
+            color = fg
+        )
+    }
+}
+
+@Composable
+private fun CompactDateColumn(state: UiState, vm: DiaryViewModel) {
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(70.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 130.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        for (i in 0 until 7) {
+            val date = state.weekStart.plusDays(i.toLong())
+            CompactDayChip(
+                date = date,
+                selected = date == state.selectedDate,
+                isToday = date == LocalDate.now(),
+                onClick = { vm.selectDate(date) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactDayChip(
+    date: LocalDate,
+    selected: Boolean,
+    isToday: Boolean,
+    onClick: () -> Unit
+) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "compactDayBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onSurface,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "compactDayFg"
+    )
+    val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .bouncyClickable(pressedScale = 0.88f, onClick = onClick)
+            .clip(shape)
+            .background(bg)
+            .then(
+                if (isToday && !selected) {
+                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
+                } else {
+                    Modifier
+                }
+            )
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = shortWeekday(date.dayOfWeek),
+            style = MaterialTheme.typography.labelSmall,
+            color = when {
+                selected -> fg
+                weekend -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
+        Text(
+            text = date.dayOfMonth.toString(),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Normal,
+            color = fg
+        )
+    }
+}
+
+@Composable
+private fun ParticipantRow(state: UiState, vm: DiaryViewModel, compact: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = if (compact) 6.dp else 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val p = state.currentParticipant
+        val subtitle = listOfNotNull(
+            p?.name?.takeIf { it.isNotBlank() },
+            p?.grade?.takeIf { it.isNotBlank() }?.let { "$it класс" }
+        ).joinToString(" · ")
+        Text(
+            text = subtitle.ifEmpty { "Дневник" },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        val fetchedAt = state.diaryFetchedAt ?: state.diary?.fetchedAt
+        when {
+            state.diaryLoading -> {
+                Text(
+                    text = "обновление…",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            fetchedAt != null -> {
+                Text(
+                    text = cacheUpdatedText(fetchedAt),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (state.diaryOffline) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.tertiary
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            state.diary?.fromCache == true -> {
+                Text(
+                    text = "из кэша",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+        }
+        ExpressiveIconButton(onClick = vm::refresh, modifier = Modifier.size(36.dp)) {
+            Icon(
+                Icons.Default.Refresh,
+                contentDescription = "Обновить",
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SwipeableSchedule(
+    state: UiState,
+    vm: DiaryViewModel,
+    onLessonClick: (Lesson, Rect) -> Unit,
+    onlyUnfinished: Boolean,
+    topInset: Dp = 0.dp
+) {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val switchThreshold = with(density) { 54.dp.toPx() }
+    val flingThreshold = with(density) { 680.dp.toPx() }
+    val offset = remember { Animatable(0f) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    var widthPx by remember { mutableFloatStateOf(1f) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
+            .pointerInput(vm) {
+                var lastX = 0f
+                var lastTime = 0L
+                var velocity = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        dragging = true
+                        dragX = 0f
+                        lastX = 0f
+                        lastTime = 0L
+                        velocity = 0f
+                    },
+                    onHorizontalDrag = { change, amount ->
+                        val max = widthPx * 0.92f
+                        dragX = (dragX + amount).coerceIn(-max, max)
+                        val now = change.uptimeMillis
+                        if (lastTime != 0L) {
+                            val dt = (now - lastTime).coerceIn(1L, 80L) / 1000f
+                            val instant = (change.position.x - lastX) / dt
+                            velocity = velocity * 0.35f + instant * 0.65f
+                        }
+                        lastX = change.position.x
+                        lastTime = now
+                        change.consume()
+                    },
+                    onDragEnd = {
+                        val dx = dragX
+                        val v = velocity
+                        val w = widthPx
+                        val goNext = dx < -switchThreshold ||
+                            (dx < -switchThreshold * 0.35f && v < -flingThreshold)
+                        val goPrev = dx > switchThreshold ||
+                            (dx > switchThreshold * 0.35f && v > flingThreshold)
+                        scope.launch {
+                            offset.snapTo(dx)
+                            dragging = false
+                            dragX = 0f
+                            val settleSpring = spring<Float>(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                            val pageSpring = spring<Float>(
+                                dampingRatio = 0.88f,
+                                stiffness = Spring.StiffnessMedium
+                            )
+                            when {
+                                goNext -> {
+                                    offset.animateTo(-w, pageSpring)
+                                    vm.nextDay()
+                                    offset.snapTo(0f)
+                                }
+                                goPrev -> {
+                                    offset.animateTo(w, pageSpring)
+                                    vm.prevDay()
+                                    offset.snapTo(0f)
+                                }
+                                else -> offset.animateTo(0f, settleSpring)
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        val dx = dragX
+                        scope.launch {
+                            offset.snapTo(dx)
+                            dragging = false
+                            dragX = 0f
+                            offset.animateTo(
+                                0f,
+                                spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            )
+                        }
+                    }
+                )
+            }
+    ) {
+        val baseDate = state.selectedDate
+        val tx = if (dragging) dragX else offset.value
+        val w = widthPx
+        // Three live pages: previous, current and next day follow the finger,
+        // so neighbouring days slide in while dragging.
+        DayPageLayer(offsetX = tx - w) {
+            DaySchedulePage(state, vm, baseDate.minusDays(1), onLessonClick, onlyUnfinished, topInset)
+        }
+        DayPageLayer(offsetX = tx) {
+            DaySchedulePage(state, vm, baseDate, onLessonClick, onlyUnfinished, topInset)
+        }
+        DayPageLayer(offsetX = tx + w) {
+            DaySchedulePage(state, vm, baseDate.plusDays(1), onLessonClick, onlyUnfinished, topInset)
+        }
+    }
+}
+
+@Composable
+private fun DayPageLayer(
+    offsetX: Float,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                translationX = offsetX
+            }
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun DaySchedulePage(
+    state: UiState,
+    vm: DiaryViewModel,
+    date: LocalDate,
+    onLessonClick: (Lesson, Rect) -> Unit,
+    onlyUnfinished: Boolean,
+    topInset: Dp = 0.dp
+) {
+    val isSelected = date == state.selectedDate
+    val listState = remember(date) { LazyListState() }
+    val today = LocalDate.now()
+    val isToday = date == today
+    var now by remember { mutableStateOf(LocalTime.now()) }
+    LaunchedEffect(isToday, date) {
+        if (isToday) {
+            while (true) {
+                delay(30_000)
+                now = LocalTime.now()
+            }
+        }
+    }
+    when {
+        isSelected && state.diaryLoading && state.diary == null -> {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
+        isSelected && state.diaryError != null && state.diary == null -> {
+            ErrorBox(state.diaryError, onRetry = vm::refresh)
+        }
+        else -> {
+            val sameWeek = state.diary != null && mondayOf(date) == state.weekStart
+            val allLessons = if (sameWeek) state.diary?.days?.get(date).orEmpty() else null
+            val dayLessons = allLessons?.let { list ->
+                if (onlyUnfinished) {
+                    list.filter { lesson ->
+                        lesson.homework != null &&
+                            (state.homeworkStatuses[homeworkKey(state.selectedGuid, date, lesson)]
+                                ?: HomeworkStatus.TODO) != HomeworkStatus.DONE
+                    }
+                } else {
+                    list
+                }
+            }
+            val currentIndex = if (isToday && dayLessons != null) {
+                dayLessons.indexOfFirst { isLessonNow(it, now) }
+            } else {
+                -1
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = topInset + 8.dp,
+                    bottom = 130.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(cardSpacing())
+            ) {
+                val err = state.diaryError
+                if (isSelected && err != null) {
+                    item {
+                        Text(
+                            text = err,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                if (dayLessons == null) {
+                    item {
+                        LoadingDayCard(date)
+                    }
+                } else if (dayLessons.isEmpty()) {
+                    item {
+                        if (onlyUnfinished && !allLessons.isNullOrEmpty()) {
+                            FilterEmptyCard()
+                        } else {
+                            EmptyDayCard(state, date)
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        items = dayLessons,
+                        key = { index, lesson ->
+                            "${date}_${index}_${lesson.number}_${lesson.subject}"
+                        }
+                    ) { index, lesson ->
+                        AppearItem(index = index) {
+                            LessonCard(
+                                lesson = lesson,
+                                date = date,
+                                state = state,
+                                vm = vm,
+                                isCurrent = isToday && index == currentIndex,
+                                onClick = { anchor -> onLessonClick(lesson, anchor) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun isLessonNow(lesson: Lesson, now: LocalTime): Boolean {
+    val begin = parseLessonTime(lesson.timeBegin) ?: return false
+    val end = parseLessonTime(lesson.timeEnd) ?: begin.plusMinutes(45)
+    return !now.isBefore(begin) && now.isBefore(end)
+}
+
+@Composable
+private fun FilterEmptyCard() {
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        contentPadding = PaddingValues(22.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Невыполненных заданий нет",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Все домашние задания на этот день отмечены выполненными",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoadingDayCard(date: LocalDate) {
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        contentPadding = PaddingValues(22.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Загрузка…",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = dayFullText(date),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyDayCard(state: UiState, selectedDate: LocalDate) {
+    val weekend = selectedDate.dayOfWeek == DayOfWeek.SATURDAY ||
+        selectedDate.dayOfWeek == DayOfWeek.SUNDAY
+    val weekCount = state.diary?.days?.values?.sumOf { it.size } ?: 0
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        contentPadding = PaddingValues(22.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = if (weekend) "Выходной" else "Уроков нет",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = dayFullText(selectedDate),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (!weekend && weekCount > 0) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "В другие дни этой недели загружено уроков: $weekCount",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            } else if (!weekend && state.diary != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Сервер не вернул уроков на эту неделю",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LessonCard(
+    lesson: Lesson,
+    date: LocalDate,
+    state: UiState,
+    vm: DiaryViewModel,
+    isCurrent: Boolean,
+    onClick: (Rect) -> Unit
+) {
+    var badgeBounds by remember { mutableStateOf(Rect.Zero) }
+    val hwKey = homeworkKey(state.selectedGuid, date, lesson)
+    val hwStatus = state.homeworkStatuses[hwKey] ?: HomeworkStatus.TODO
+    val isDone = hwStatus == HomeworkStatus.DONE
+    val isDoing = hwStatus == HomeworkStatus.DOING
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { onClick(badgeBounds) },
+        contentPadding = PaddingValues(12.dp),
+        border = if (isCurrent) {
+            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            null
+        }
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.width(54.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Surface(
+                    modifier = Modifier.onGloballyPositioned { badgeBounds = it.boundsInRoot() },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isCurrent) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = lesson.number?.toString()
+                                ?: lesson.subject.trim().firstOrNull()?.uppercaseChar()?.toString()
+                                ?: "•",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isCurrent) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                lesson.timeBegin?.take(5)?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                lesson.timeEnd?.take(5)?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(
+                        text = lesson.subject,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isCurrent) {
+                        Spacer(Modifier.width(4.dp))
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        ) {
+                            Text(
+                                text = "Сейчас",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    if (lesson.marks.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            lesson.marks.take(4).forEach { MarkChip(it) }
+                        }
+                    }
+                }
+                val teacher = lesson.teacher
+                if (!teacher.isNullOrBlank()) {
+                    Text(
+                        text = teacher,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                lesson.topic?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text("Тема: $it", style = MaterialTheme.typography.bodySmall)
+                }
+                lesson.homework?.let { hw ->
+                    Spacer(Modifier.height(6.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 10.dp, end = 4.dp, top = 7.dp, bottom = 2.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Домашнее задание",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                when {
+                                    isDone -> Text(
+                                        text = "выполнено",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    isDoing -> Text(
+                                        text = "в работе",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.tertiary
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = hw,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isDone) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.62f)
+                                else MaterialTheme.colorScheme.onSecondaryContainer,
+                                textDecoration = if (isDone) TextDecoration.LineThrough else null
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = isDone,
+                                    onCheckedChange = { checked ->
+                                        vm.setHomeworkDone(date, lesson, checked)
+                                    },
+                                    modifier = Modifier.size(30.dp)
+                                )
+                                Spacer(Modifier.width(2.dp))
+                                Text(
+                                    text = "Сделано",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.bouncyClickable(pressedScale = 0.94f) {
+                                        vm.setHomeworkDone(date, lesson, !isDone)
+                                    }
+                                )
+                                Spacer(Modifier.weight(1f))
+                                TextButton(
+                                    onClick = { vm.toggleHomeworkDoing(date, lesson) },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(28.dp)
+                                ) {
+                                    Text(
+                                        text = if (isDoing) "В работе ✓" else "В работе",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                lesson.prevHomework?.let { prev ->
+                    Spacer(Modifier.height(4.dp))
+                    val prefix = if (!lesson.prevHomeworkDate.isNullOrBlank()) {
+                        "На урок (${lesson.prevHomeworkDate}):"
+                    } else {
+                        "На этот урок:"
+                    }
+                    Text(
+                        text = "$prefix $prev",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (lesson.absences.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Пропуск: ${lesson.absences.joinToString(", ")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+    }
+}
