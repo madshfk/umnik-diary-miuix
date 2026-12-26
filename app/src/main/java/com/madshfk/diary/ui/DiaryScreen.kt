@@ -47,16 +47,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +86,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -101,12 +106,15 @@ import com.madshfk.diary.UiState
 import com.madshfk.diary.data.HomeworkStatus
 import com.madshfk.diary.data.Lesson
 import com.madshfk.diary.data.LocalLesson
+import com.madshfk.diary.data.dayNoteKey
+import com.madshfk.diary.data.effectiveLessonTime
 import com.madshfk.diary.data.homeworkKey
 import com.madshfk.diary.data.mondayOf
 import com.madshfk.diary.data.parseLessonTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -120,6 +128,8 @@ fun DiaryHeaderOverlay(
     onToggleUnfinished: () -> Unit
 ) {
     val compact = state.appearance.compactMode
+    val configuration = LocalConfiguration.current
+    val landscape = configuration.screenWidthDp > configuration.screenHeightDp
     var showOverdue by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
     val overdue = remember(state.storedLessons, state.homeworkStatuses, state.selectedGuid, today) {
@@ -137,7 +147,7 @@ fun DiaryHeaderOverlay(
             .fillMaxWidth()
             .statusBarsPadding()
     ) {
-        WeekHeader(state, vm)
+        WeekHeader(state, vm, dense = landscape)
         if (offline) {
             OfflineBanner(
                 message = state.diaryOfflineMessage ?: state.diary?.offlineMessage,
@@ -145,16 +155,27 @@ fun DiaryHeaderOverlay(
                 onRetry = vm::refresh
             )
         }
-        if (!compact) {
-            SwipeableDateStrip(state, vm)
-            Spacer(Modifier.height(4.dp))
-            ParticipantRow(state, vm, compact = false)
-            DiaryControls(
-                onlyUnfinished = onlyUnfinished,
-                onToggleUnfinished = onToggleUnfinished,
-                overdueCount = overdue.size,
-                onShowOverdue = { showOverdue = true }
-            )
+        when {
+            landscape -> {
+                SwipeableDateStrip(state, vm, dense = true)
+                DiaryControls(
+                    onlyUnfinished = onlyUnfinished,
+                    onToggleUnfinished = onToggleUnfinished,
+                    overdueCount = overdue.size,
+                    onShowOverdue = { showOverdue = true }
+                )
+            }
+            !compact -> {
+                SwipeableDateStrip(state, vm)
+                Spacer(Modifier.height(4.dp))
+                ParticipantRow(state, vm, compact = false)
+                DiaryControls(
+                    onlyUnfinished = onlyUnfinished,
+                    onToggleUnfinished = onToggleUnfinished,
+                    overdueCount = overdue.size,
+                    onShowOverdue = { showOverdue = true }
+                )
+            }
         }
     }
 
@@ -172,6 +193,7 @@ fun DiaryHeaderOverlay(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiaryScreen(
     state: UiState,
@@ -179,7 +201,7 @@ fun DiaryScreen(
     topInset: Dp = 0.dp,
     onlyUnfinished: Boolean = false,
     onToggleUnfinished: () -> Unit = {},
-    onLessonClick: (Lesson, Rect) -> Unit = { _, _ -> }
+    onLessonClick: (LocalDate, Lesson, Rect) -> Unit = { _, _, _ -> }
 ) {
     val compact = state.appearance.compactMode
     var showOverdue by rememberSaveable { mutableStateOf(false) }
@@ -211,14 +233,26 @@ fun DiaryScreen(
                         onShowOverdue = { showOverdue = true }
                     )
                     Box(Modifier.fillMaxWidth().weight(1f)) {
-                        SwipeableSchedule(state, vm, onLessonClick, onlyUnfinished, 0.dp)
+                        PullToRefreshBox(
+                            isRefreshing = state.diaryLoading,
+                            onRefresh = vm::refresh,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            SwipeableSchedule(state, vm, onLessonClick, onlyUnfinished, 0.dp)
+                        }
                     }
                 }
             }
         }
     } else {
         Box(Modifier.fillMaxSize()) {
-            SwipeableSchedule(state, vm, onLessonClick, onlyUnfinished, topInset)
+            PullToRefreshBox(
+                isRefreshing = state.diaryLoading,
+                onRefresh = vm::refresh,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                SwipeableSchedule(state, vm, onLessonClick, onlyUnfinished, topInset)
+            }
         }
     }
 
@@ -251,13 +285,12 @@ private fun DiaryControls(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FilterChip(
+        DiaryFilterChip(
             selected = onlyUnfinished,
             onClick = onToggleUnfinished,
-            label = { Text("Только невыполненные", maxLines = 1) },
-            shape = RoundedCornerShape(14.dp)
+            label = { Text("Только невыполненные", maxLines = 1) }
         )
-        FilterChip(
+        DiaryFilterChip(
             selected = false,
             onClick = onShowOverdue,
             label = {
@@ -265,8 +298,7 @@ private fun DiaryControls(
                     if (overdueCount > 0) "Просрочено: $overdueCount" else "Просрочено",
                     maxLines = 1
                 )
-            },
-            shape = RoundedCornerShape(14.dp)
+            }
         )
     }
 }
@@ -379,16 +411,38 @@ private fun shortDateText(date: LocalDate): String =
     "${date.dayOfMonth} ${monthNameGenitive(date.monthValue)}"
 
 @Composable
-private fun WeekHeader(state: UiState, vm: DiaryViewModel) {
+private fun WeekHeader(state: UiState, vm: DiaryViewModel, dense: Boolean = false) {
+    val context = LocalContext.current
     val todayMonday = remember { mondayOf(LocalDate.now()) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+            .padding(
+                start = 4.dp,
+                end = 4.dp,
+                top = if (dense) 2.dp else 6.dp,
+                bottom = 2.dp
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ExpressiveIconButton(onClick = vm::prevWeek) {
+        ExpressiveIconButton(
+            onClick = vm::prevWeek,
+            modifier = if (dense) Modifier.size(36.dp) else Modifier
+        ) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Предыдущая неделя")
+        }
+        if (dense) {
+            Spacer(Modifier.width(4.dp))
+            ExpressiveIconButton(
+                onClick = vm::openSearch,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Поиск",
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
         AnimatedContent(
             targetState = state.weekStart,
@@ -408,7 +462,7 @@ private fun WeekHeader(state: UiState, vm: DiaryViewModel) {
             ) {
                 Text(
                     text = weekRangeText(week),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (dense) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
@@ -424,14 +478,51 @@ private fun WeekHeader(state: UiState, vm: DiaryViewModel) {
                     TextButton(
                         onClick = vm::goToday,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(24.dp)
+                        modifier = Modifier.height(if (dense) 20.dp else 24.dp)
                     ) {
                         Text("Сегодня", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
         }
-        ExpressiveIconButton(onClick = vm::nextWeek) {
+        if (dense) {
+            ExpressiveIconButton(
+                onClick = {
+                    val text = ExportShare.weekText(
+                        weekStart = state.weekStart,
+                        days = state.diary?.days.orEmpty(),
+                        guid = state.selectedGuid,
+                        statuses = state.homeworkStatuses,
+                        notes = state.notes,
+                        shortened = state.appearance.shortenedLessons
+                    )
+                    ExportShare.share(context, text)
+                },
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    Icons.Default.Share,
+                    contentDescription = "Поделиться неделей",
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+            ExpressiveIconButton(
+                onClick = vm::refresh,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    Icons.Default.Refresh,
+                    contentDescription = "Обновить",
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+        }
+        ExpressiveIconButton(
+            onClick = vm::nextWeek,
+            modifier = if (dense) Modifier.size(36.dp) else Modifier
+        ) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = "Следующая неделя"
@@ -441,7 +532,7 @@ private fun WeekHeader(state: UiState, vm: DiaryViewModel) {
 }
 
 @Composable
-private fun SwipeableDateStrip(state: UiState, vm: DiaryViewModel) {
+private fun SwipeableDateStrip(state: UiState, vm: DiaryViewModel, dense: Boolean = false) {
     val haptic = LocalHapticFeedback.current
     val selectedIndex = ChronoUnit.DAYS
         .between(state.weekStart, state.selectedDate)
@@ -472,7 +563,7 @@ private fun SwipeableDateStrip(state: UiState, vm: DiaryViewModel) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(if (dense) 42.dp else 56.dp)
             .padding(horizontal = 8.dp)
             .pointerInput(state.weekStart) {
                 val count = 7
@@ -530,7 +621,7 @@ private fun SwipeableDateStrip(state: UiState, vm: DiaryViewModel) {
         Canvas(Modifier.fillMaxSize()) {
             val slot = size.width / 7f
             val pillW = (slot - 6.dp.toPx()).coerceAtLeast(8.dp.toPx())
-            val pillH = 46.dp.toPx()
+            val pillH = (if (dense) 36.dp.toPx() else 46.dp.toPx()).coerceAtMost(size.height)
             val centerX = slot * (indicatorValue + 0.5f)
             val left = centerX - pillW / 2f
             val top = (size.height - pillH) / 2f
@@ -551,6 +642,7 @@ private fun SwipeableDateStrip(state: UiState, vm: DiaryViewModel) {
                     date = date,
                     active = i == activeIndex,
                     isToday = date == LocalDate.now(),
+                    dense = dense,
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
@@ -563,7 +655,8 @@ private fun DayChip(
     date: LocalDate,
     active: Boolean,
     isToday: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dense: Boolean = false
 ) {
     val fg by animateColorAsState(
         targetValue = if (active) MaterialTheme.colorScheme.onPrimary
@@ -584,7 +677,7 @@ private fun DayChip(
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
-            .padding(horizontal = 2.dp, vertical = 5.dp)
+            .padding(horizontal = 2.dp, vertical = if (dense) 1.dp else 5.dp)
             .then(
                 if (isToday && !active) {
                     Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
@@ -607,7 +700,7 @@ private fun DayChip(
         )
         Text(
             text = date.dayOfMonth.toString(),
-            style = MaterialTheme.typography.titleMedium,
+            style = if (dense) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
             fontWeight = if (active || isToday) FontWeight.Bold else FontWeight.Normal,
             color = fg
         )
@@ -693,6 +786,7 @@ private fun CompactDayChip(
 
 @Composable
 private fun ParticipantRow(state: UiState, vm: DiaryViewModel, compact: Boolean) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -732,6 +826,37 @@ private fun ParticipantRow(state: UiState, vm: DiaryViewModel, compact: Boolean)
                 )
             }
         }
+        ExpressiveIconButton(onClick = vm::openSearch, modifier = Modifier.size(36.dp)) {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = "Поиск",
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(Modifier.width(4.dp))
+        ExpressiveIconButton(
+            onClick = {
+                val date = state.selectedDate
+                val lessons = state.diary?.days?.get(date).orEmpty()
+                val text = ExportShare.dayText(
+                    date = date,
+                    lessons = lessons,
+                    guid = state.selectedGuid,
+                    statuses = state.homeworkStatuses,
+                    notes = state.notes,
+                    shortened = state.appearance.shortenedLessons
+                )
+                ExportShare.share(context, text)
+            },
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                Icons.Default.Share,
+                contentDescription = "Поделиться днём",
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(Modifier.width(4.dp))
         ExpressiveIconButton(onClick = vm::refresh, modifier = Modifier.size(36.dp)) {
             Icon(
                 Icons.Default.Refresh,
@@ -746,7 +871,7 @@ private fun ParticipantRow(state: UiState, vm: DiaryViewModel, compact: Boolean)
 private fun SwipeableSchedule(
     state: UiState,
     vm: DiaryViewModel,
-    onLessonClick: (Lesson, Rect) -> Unit,
+    onLessonClick: (LocalDate, Lesson, Rect) -> Unit,
     onlyUnfinished: Boolean,
     topInset: Dp = 0.dp
 ) {
@@ -880,7 +1005,7 @@ private fun DaySchedulePage(
     state: UiState,
     vm: DiaryViewModel,
     date: LocalDate,
-    onLessonClick: (Lesson, Rect) -> Unit,
+    onLessonClick: (LocalDate, Lesson, Rect) -> Unit,
     onlyUnfinished: Boolean,
     topInset: Dp = 0.dp
 ) {
@@ -888,12 +1013,13 @@ private fun DaySchedulePage(
     val listState = remember(date) { LazyListState() }
     val today = LocalDate.now()
     val isToday = date == today
+    val shortened = state.appearance.shortenedLessons
     var now by remember { mutableStateOf(LocalTime.now()) }
     LaunchedEffect(isToday, date) {
         if (isToday) {
             while (true) {
-                delay(30_000)
                 now = LocalTime.now()
+                delay(1_000)
             }
         }
     }
@@ -921,7 +1047,7 @@ private fun DaySchedulePage(
                 }
             }
             val currentIndex = if (isToday && dayLessons != null) {
-                dayLessons.indexOfFirst { isLessonNow(it, now) }
+                dayLessons.indexOfFirst { isLessonNow(it, now, shortened) }
             } else {
                 -1
             }
@@ -944,6 +1070,20 @@ private fun DaySchedulePage(
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
                         )
+                    }
+                }
+                if (isToday && !allLessons.isNullOrEmpty() && dayLessons != null) {
+                    item(key = "now_banner") {
+                        DayNowBanner(
+                            lessons = allLessons,
+                            shortened = shortened,
+                            now = now
+                        )
+                    }
+                }
+                if (sameWeek) {
+                    item(key = "day_note") {
+                        DayNoteCard(date = date, state = state, vm = vm)
                     }
                 }
                 if (dayLessons == null) {
@@ -972,7 +1112,7 @@ private fun DaySchedulePage(
                                 state = state,
                                 vm = vm,
                                 isCurrent = isToday && index == currentIndex,
-                                onClick = { anchor -> onLessonClick(lesson, anchor) }
+                                onClick = { anchor -> onLessonClick(date, lesson, anchor) }
                             )
                         }
                     }
@@ -982,10 +1122,116 @@ private fun DaySchedulePage(
     }
 }
 
-private fun isLessonNow(lesson: Lesson, now: LocalTime): Boolean {
-    val begin = parseLessonTime(lesson.timeBegin) ?: return false
-    val end = parseLessonTime(lesson.timeEnd) ?: begin.plusMinutes(45)
+private fun isLessonNow(lesson: Lesson, now: LocalTime, shortened: Boolean): Boolean {
+    val (beginRaw, endRaw) = effectiveLessonTime(
+        lesson.number,
+        lesson.timeBegin,
+        lesson.timeEnd,
+        shortened
+    )
+    val begin = parseLessonTime(beginRaw) ?: return false
+    val end = parseLessonTime(endRaw) ?: begin.plusMinutes(45)
     return !now.isBefore(begin) && now.isBefore(end)
+}
+
+private fun minutesSeconds(totalSeconds: Long): String {
+    val safe = totalSeconds.coerceAtLeast(0L)
+    val minutes = safe / 60L
+    val seconds = safe % 60L
+    return "%02d:%02d".format(minutes, seconds)
+}
+
+@Composable
+private fun DayNowBanner(
+    lessons: List<Lesson>,
+    shortened: Boolean,
+    now: LocalTime
+) {
+    fun window(lesson: Lesson): Pair<LocalTime, LocalTime>? {
+        val (b, e) = effectiveLessonTime(lesson.number, lesson.timeBegin, lesson.timeEnd, shortened)
+        val begin = parseLessonTime(b) ?: return null
+        val end = parseLessonTime(e) ?: begin.plusMinutes(45)
+        return begin to end
+    }
+
+    val current = lessons.firstOrNull { lesson ->
+        val w = window(lesson)
+        w != null && !now.isBefore(w.first) && now.isBefore(w.second)
+    }
+    val upcoming = if (current == null) {
+        lessons.mapNotNull { lesson -> window(lesson)?.let { lesson to it } }
+            .filter { (_, w) -> w.first.isAfter(now) }
+            .minByOrNull { (_, w) -> w.first }
+    } else null
+
+    if (current == null && upcoming == null) return
+
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
+        contentPadding = PaddingValues(12.dp)
+    ) {
+        if (current != null) {
+            val end = window(current)?.second ?: now
+            val secs = Duration.between(now, end).seconds
+            Text(
+                text = "Сейчас идёт: ${current.number?.let { "$it. " }.orEmpty()}${current.subject}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Text(
+                text = "До конца урока осталось ${minutesSeconds(secs)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        } else if (upcoming != null) {
+            val (lesson, w) = upcoming
+            val secs = Duration.between(now, w.first).seconds
+            val startText = "%02d:%02d".format(w.first.hour, w.first.minute)
+            Text(
+                text = "Перемена · до ${lesson.subject} ($startText)",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Text(
+                text = "Осталось ${minutesSeconds(secs)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+    }
+}
+
+@Composable
+private fun DayNoteCard(
+    date: LocalDate,
+    state: UiState,
+    vm: DiaryViewModel
+) {
+    val key = dayNoteKey(date)
+    val value = state.notes[key].orEmpty()
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(12.dp)
+    ) {
+        Text(
+            text = "Заметка дня",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(4.dp))
+        OutlinedTextField(
+            value = value,
+            onValueChange = { vm.setNote(key, it) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Например: что взять в школу или напоминание") },
+            shape = RoundedCornerShape(12.dp),
+            minLines = 1,
+            maxLines = 4
+        )
+    }
 }
 
 @Composable
@@ -1105,6 +1351,12 @@ private fun LessonCard(
     val hwStatus = state.homeworkStatuses[hwKey] ?: HomeworkStatus.TODO
     val isDone = hwStatus == HomeworkStatus.DONE
     val isDoing = hwStatus == HomeworkStatus.DOING
+    val (timeBegin, timeEnd) = effectiveLessonTime(
+        lesson.number,
+        lesson.timeBegin,
+        lesson.timeEnd,
+        state.appearance.shortenedLessons
+    )
     ExpressiveCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = { onClick(badgeBounds) },
@@ -1138,7 +1390,7 @@ private fun LessonCard(
                         )
                     }
                 }
-                lesson.timeBegin?.take(5)?.let {
+                timeBegin?.take(5)?.let {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = it,
@@ -1146,7 +1398,7 @@ private fun LessonCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                lesson.timeEnd?.take(5)?.let {
+                timeEnd?.take(5)?.let {
                     Text(
                         text = it,
                         style = MaterialTheme.typography.labelSmall,

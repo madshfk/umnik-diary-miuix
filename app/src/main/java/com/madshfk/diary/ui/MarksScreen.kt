@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -27,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -143,24 +144,26 @@ fun MarksScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
         Spacer(Modifier.height(topInset))
 
         if (state.periods.isNotEmpty()) {
-            FlowRow(
+            LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                state.periods.forEach { period ->
+                items(
+                    items = state.periods,
+                    key = { "${it.name}_${it.dateBegin}_${it.dateEnd}" }
+                ) { period ->
                     val selected = state.selectedPeriod?.let {
                         it.name == period.name &&
                             it.dateBegin == period.dateBegin &&
                             it.dateEnd == period.dateEnd
                     } == true
-                    FilterChip(
+                    DiaryFilterChip(
                         selected = selected,
                         onClick = { vm.selectPeriod(period) },
-                        label = { Text(period.name) },
-                        shape = RoundedCornerShape(14.dp)
+                        label = { Text(period.name, maxLines = 1) }
                     )
                 }
             }
@@ -259,23 +262,30 @@ private fun PeriodComparison(
     val selected = history.getOrNull(selectedIndex)
     val previous = if (selectedIndex > 0) history.getOrNull(selectedIndex - 1) else null
 
+    val historyListState = rememberLazyListState()
+    LaunchedEffect(selectedIndex, history.size) {
+        if (selectedIndex > 0) historyListState.animateScrollToItem(selectedIndex)
+    }
     Column {
-        FlowRow(
+        LazyRow(
+            state = historyListState,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(vertical = 2.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            history.forEach { summary ->
+            items(
+                items = history,
+                key = { it.key }
+            ) { summary ->
                 val isSelected = summary.key == selectedKey
                 val avg = summary.average?.let { formatAverage(it) } ?: "—"
                 val riskSuffix = if (summary.riskCount > 0) " · !${summary.riskCount}" else ""
-                FilterChip(
+                DiaryFilterChip(
                     selected = isSelected,
                     onClick = { onSelectSummary(summary) },
-                    label = { Text("${summary.periodName}: $avg$riskSuffix", maxLines = 1) },
-                    shape = RoundedCornerShape(14.dp)
+                    label = { Text("${summary.periodName}: $avg$riskSuffix", maxLines = 1) }
                 )
             }
         }
@@ -527,7 +537,7 @@ private fun MarkDetailSheet(
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("5", "4", "3", "2").forEach { value ->
-                        FilterChip(
+                        DiaryFilterChip(
                             selected = false,
                             onClick = { added = added + value },
                             label = { Text("+$value") },

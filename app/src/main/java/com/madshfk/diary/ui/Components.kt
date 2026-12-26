@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -221,6 +222,7 @@ fun Modifier.bouncyClickable(
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val tap = rememberTapHaptic()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
         animationSpec = spring(
@@ -238,7 +240,10 @@ fun Modifier.bouncyClickable(
             interactionSource = source,
             indication = LocalIndication.current,
             enabled = enabled,
-            onClick = onClick
+            onClick = {
+                tap()
+                onClick()
+            }
         )
 }
 
@@ -248,9 +253,18 @@ fun ExpressiveIconButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val tap = rememberTapHaptic()
+    // HyperOS 4 style: soft translucent pill with a thin outline.
+    val shape = CircleShape
     IconButton(
-        onClick = onClick,
-        modifier = modifier,
+        onClick = {
+            tap()
+            onClick()
+        },
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f))
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.32f), shape),
         content = content
     )
 }
@@ -279,7 +293,12 @@ fun ExpressiveCard(
             bottom = contentPadding.calculateBottomPadding() * scale
         )
     }
-    val baseColor = if (color == Color.Unspecified) MiuixTheme.colorScheme.surfaceContainer else color
+    val tap = rememberTapHaptic()
+    val baseColor = when {
+        color != Color.Unspecified -> color
+        LocalOled.current -> Color(0xFF0A0A0A)
+        else -> MiuixTheme.colorScheme.surfaceContainer
+    }
     val cardColor = baseColor.copy(alpha = baseColor.alpha * appearance.cardOpacity.coerceIn(0.55f, 1f))
     val shape = RoundedCornerShape(radius)
     Card(
@@ -290,7 +309,12 @@ fun ExpressiveCard(
         insideMargin = padding,
         colors = CardDefaults.defaultColors(color = cardColor),
         pressFeedbackType = if (onClick != null) PressFeedbackType.Sink else PressFeedbackType.None,
-        onClick = onClick,
+        onClick = onClick?.let { action ->
+            {
+                tap()
+                action()
+            }
+        },
         content = content
     )
 }

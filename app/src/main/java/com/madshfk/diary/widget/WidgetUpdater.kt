@@ -12,6 +12,8 @@ import com.madshfk.diary.R
 import com.madshfk.diary.data.HomeworkStatus
 import com.madshfk.diary.data.HomeworkStore
 import com.madshfk.diary.data.LocalLesson
+import com.madshfk.diary.data.SettingsStore
+import com.madshfk.diary.data.effectiveLessonTime
 import com.madshfk.diary.data.homeworkKey
 import com.madshfk.diary.data.parseLessonTime
 import java.time.LocalDate
@@ -30,6 +32,7 @@ object WidgetUpdater {
         if (ids.isEmpty()) return
 
         val store = HomeworkStore(context)
+        val shortened = SettingsStore(context).load().shortenedLessons
         val guid = store.activeGuid
         val lessons = if (guid != null) store.loadLessons(guid) else emptyList()
         val statuses = if (guid != null) store.loadStatuses(guid) else emptyMap()
@@ -40,8 +43,9 @@ object WidgetUpdater {
             .sortedWith(compareBy<LocalLesson> { it.number ?: Int.MAX_VALUE }.thenBy { it.timeBegin ?: "99:99" })
 
         fun window(l: LocalLesson): Pair<LocalTime, LocalTime>? {
-            val begin = parseLessonTime(l.timeBegin) ?: return null
-            val end = parseLessonTime(l.timeEnd) ?: begin.plusMinutes(45)
+            val (effBegin, effEnd) = effectiveLessonTime(l.number, l.timeBegin, l.timeEnd, shortened)
+            val begin = parseLessonTime(effBegin) ?: return null
+            val end = parseLessonTime(effEnd) ?: begin.plusMinutes(45)
             return begin to end
         }
 
@@ -75,9 +79,10 @@ object WidgetUpdater {
                 chosen.date == nowDate.plusDays(1) -> "Следующий урок · завтра"
                 else -> "Следующий урок · ${dayNum(chosen.date)}"
             }
+            val (effBegin, effEnd) = effectiveLessonTime(chosen.number, chosen.timeBegin, chosen.timeEnd, shortened)
             val time = buildString {
-                chosen.timeBegin?.take(5)?.let { append(it) }
-                chosen.timeEnd?.take(5)?.let {
+                effBegin?.take(5)?.let { append(it) }
+                effEnd?.take(5)?.let {
                     if (isNotEmpty()) append("–")
                     append(it)
                 }
@@ -120,7 +125,7 @@ object WidgetUpdater {
         }
 
         val views = RemoteViews(context.packageName, R.layout.widget_schedule)
-        views.setTextViewText(R.id.widget_schedule_title, "Умник Дневник")
+        views.setTextViewText(R.id.widget_schedule_title, "weer diary")
         views.setTextViewText(R.id.widget_schedule_subtitle, subtitle)
         views.setTextViewText(R.id.widget_schedule_body, body)
         if (homeworkText.isBlank()) {

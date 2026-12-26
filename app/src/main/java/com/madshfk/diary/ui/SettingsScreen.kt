@@ -35,11 +35,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,6 +79,14 @@ private val fontPresets = listOf(
     1.3f to "Очень крупный"
 )
 
+private val uiScalePresets = listOf(
+    0.8f to "x0.8",
+    0.9f to "x0.9",
+    1.0f to "x1",
+    1.15f to "x1.15",
+    1.3f to "x1.3"
+)
+
 private val densityPresets = listOf(
     "compact" to "Компактная",
     "normal" to "Обычная",
@@ -90,7 +96,8 @@ private val densityPresets = listOf(
 private val themeModePresets = listOf(
     "system" to "Система",
     "light" to "Светлая",
-    "dark" to "Тёмная"
+    "dark" to "Тёмная",
+    "oled" to "OLED чёрная"
 )
 
 private val headerSizePresets = listOf(
@@ -98,6 +105,24 @@ private val headerSizePresets = listOf(
     "normal" to "Нормально",
     "large" to "Больше"
 )
+
+@Composable
+private fun HapticSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true
+) {
+    val tap = rememberTapHaptic()
+    Switch(
+        checked = checked,
+        onCheckedChange = { value ->
+            if (enabled) tap()
+            onCheckedChange(value)
+        },
+        enabled = enabled,
+        colors = diarySwitchColors()
+    )
+}
 
 @Composable
 private fun diarySwitchColors() = SwitchDefaults.switchColors(
@@ -151,6 +176,39 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             Toast.makeText(
                 context,
                 "Разрешите уведомления в настройках Android",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val backupSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val saved = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(vm.exportBackupText().toByteArray(Charsets.UTF_8))
+                } != null
+            }.getOrDefault(false)
+            Toast.makeText(
+                context,
+                if (saved) "Копия сохранена" else "Не удалось сохранить копию",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+    val backupOpenLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)
+                    ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            }.getOrNull()
+            val ok = text != null && vm.importBackupText(text)
+            Toast.makeText(
+                context,
+                if (ok) "Данные восстановлены" else "Не удалось прочитать копию",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -287,11 +345,10 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     fontPresets.forEach { (value, title) ->
-                        FilterChip(
+                        DiaryFilterChip(
                             selected = abs(appearance.fontScale - value) < 0.01f,
                             onClick = { vm.setFontScale(value) },
-                            label = { Text(title) },
-                            shape = RoundedCornerShape(14.dp)
+                            label = { Text(title) }
                         )
                     }
                 }
@@ -302,6 +359,44 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        item {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Text(
+                    text = "Размер всего интерфейса",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Масштабирует все элементы приложения, а не только шрифт",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    uiScalePresets.forEach { (value, title) ->
+                        DiaryFilterChip(
+                            selected = abs(appearance.uiScale - value) < 0.01f,
+                            onClick = { vm.setUiScale(value) },
+                            label = { Text(title) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Сейчас: x${String.format(Locale.US, "%.2f", appearance.uiScale).trimEnd('0').trimEnd('.')}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -328,11 +423,10 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     densityPresets.forEach { (value, title) ->
-                        FilterChip(
+                        DiaryFilterChip(
                             selected = appearance.cardDensity == value,
                             onClick = { vm.setCardDensity(value) },
-                            label = { Text(title) },
-                            shape = RoundedCornerShape(14.dp)
+                            label = { Text(title) }
                         )
                     }
                 }
@@ -359,7 +453,7 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Switch(
+                    HapticSwitch(
                         checked = appearance.remindersEnabled,
                         onCheckedChange = { checked ->
                             if (!checked) {
@@ -374,8 +468,7 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                             } else {
                                 vm.setRemindersEnabled(true)
                             }
-                        },
-                        colors = diarySwitchColors()
+                        }
                     )
                 }
             }
@@ -407,7 +500,7 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Slider(
+                DiarySlider(
                     value = appearance.blurStrength,
                     onValueChange = vm::setBlurStrength,
                     enabled = !appearance.quickMode,
@@ -429,11 +522,10 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Switch(
+                    HapticSwitch(
                         checked = appearance.blurTop,
                         onCheckedChange = vm::setBlurTop,
-                        enabled = !appearance.quickMode,
-                        colors = diarySwitchColors()
+                        enabled = !appearance.quickMode
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -451,11 +543,10 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Switch(
+                    HapticSwitch(
                         checked = appearance.blurBottom,
                         onCheckedChange = vm::setBlurBottom,
-                        enabled = !appearance.quickMode,
-                        colors = diarySwitchColors()
+                        enabled = !appearance.quickMode
                     )
                 }
             }
@@ -481,10 +572,9 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Switch(
+                    HapticSwitch(
                         checked = appearance.quickMode,
-                        onCheckedChange = vm::setQuickMode,
-                        colors = diarySwitchColors()
+                        onCheckedChange = vm::setQuickMode
                     )
                 }
             }
@@ -510,11 +600,48 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Switch(
+                    HapticSwitch(
                         checked = appearance.compactMode,
-                        onCheckedChange = vm::setCompactMode,
-                        colors = diarySwitchColors()
+                        onCheckedChange = vm::setCompactMode
                     )
+                }
+            }
+        }
+
+        item {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Text(
+                    text = "Резервная копия",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Настройки, статусы ДЗ и заметки в один файл. Вход в аккаунт не копируется",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { backupSaveLauncher.launch("weer-diary-backup.json") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Сохранить копию в файл")
+                }
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = {
+                        backupOpenLauncher.launch(
+                            arrayOf("application/json", "text/plain", "*/*")
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Восстановить из файла")
                 }
             }
         }
@@ -564,6 +691,10 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                             themeMode = appearance.themeMode,
                             onThemeMode = vm::setThemeMode
                         )
+                        AdvancedStudyCard(
+                            appearance = appearance,
+                            vm = vm
+                        )
                         AdvancedHeaderCard(
                             state = state,
                             vm = vm
@@ -587,10 +718,82 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
 
         item {
             Text(
-                text = "Умник Дневник · версия ${AppInfo.VERSION}",
+                text = "weer diary · версия ${AppInfo.VERSION}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AdvancedStudyCard(
+    appearance: com.madshfk.diary.data.AppearanceSettings,
+    vm: DiaryViewModel
+) {
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Text(
+            text = "Учёба и отклик",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Сокращённое расписание и вибрация нажатий",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Сокращённые уроки",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Всё расписание по звонкам: 1-й 9:00–9:30, 2-й 9:40–10:10, 3-й 10:25–10:55, 4-й 11:10–11:40, 5-й 11:50–12:20, 6-й 12:30–13:00, 7-й 13:10–13:40, 8-й 13:50–14:20",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            HapticSwitch(
+                checked = appearance.shortenedLessons,
+                onCheckedChange = vm::setShortenedLessons
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Вибрация нажатий",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Кнопки, чипы, карточки, док и слайдеры",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            HapticSwitch(
+                checked = appearance.hapticsEnabled,
+                onCheckedChange = vm::setHapticsEnabled
+            )
+        }
+        if (appearance.hapticsEnabled) {
+            SettingSliderRow(
+                title = "Сила вибрации",
+                subtitle = "0 — почти незаметно, 100 — ощутимо (зависит от телефона)",
+                valueText = "${(appearance.hapticStrength * 100).roundToInt()}",
+                value = appearance.hapticStrength,
+                range = 0f..1f,
+                onChange = vm::setHapticStrength
             )
         }
     }
@@ -623,11 +826,10 @@ private fun AdvancedThemeCard(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             themeModePresets.forEach { (value, title) ->
-                FilterChip(
+                DiaryFilterChip(
                     selected = themeMode == value,
                     onClick = { onThemeMode(value) },
-                    label = { Text(title) },
-                    shape = RoundedCornerShape(14.dp)
+                    label = { Text(title) }
                 )
             }
         }
@@ -662,11 +864,10 @@ private fun AdvancedHeaderCard(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             headerSizePresets.forEach { (value, title) ->
-                FilterChip(
+                DiaryFilterChip(
                     selected = appearance.headerSize == value,
                     onClick = { vm.setHeaderSize(value) },
-                    label = { Text(title) },
-                    shape = RoundedCornerShape(14.dp)
+                    label = { Text(title) }
                 )
             }
         }
@@ -797,10 +998,9 @@ private fun AdvancedDockCard(
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Switch(
+            HapticSwitch(
                 checked = appearance.dockLabels,
-                onCheckedChange = vm::setDockLabels,
-                colors = diarySwitchColors()
+                onCheckedChange = vm::setDockLabels
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -818,10 +1018,9 @@ private fun AdvancedDockCard(
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Switch(
+            HapticSwitch(
                 checked = appearance.animations,
-                onCheckedChange = vm::setAnimations,
-                colors = diarySwitchColors()
+                onCheckedChange = vm::setAnimations
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -865,7 +1064,7 @@ private fun SettingSliderRow(
             fontWeight = FontWeight.Bold
         )
     }
-    Slider(
+    DiarySlider(
         value = value,
         onValueChange = onChange,
         valueRange = range,

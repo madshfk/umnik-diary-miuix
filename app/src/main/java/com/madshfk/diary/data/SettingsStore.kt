@@ -26,7 +26,12 @@ data class AppearanceSettings(
     val cardSpacing: Float = 1f,
     val cardOpacity: Float = 1f,
     val dockLabels: Boolean = true,
-    val animations: Boolean = true
+    val animations: Boolean = true,
+    // 1.2.0
+    val uiScale: Float = 1f,
+    val shortenedLessons: Boolean = false,
+    val hapticsEnabled: Boolean = true,
+    val hapticStrength: Float = 0.5f
 )
 
 class SettingsStore(context: Context) {
@@ -55,7 +60,11 @@ class SettingsStore(context: Context) {
         cardSpacing = prefs.getFloat("card_spacing", 1f).coerceIn(0.6f, 1.8f),
         cardOpacity = prefs.getFloat("card_opacity", 1f).coerceIn(0.55f, 1f),
         dockLabels = prefs.getBoolean("dock_labels", true),
-        animations = prefs.getBoolean("animations", true)
+        animations = prefs.getBoolean("animations", true),
+        uiScale = prefs.getFloat("ui_scale", 1f).coerceIn(0.75f, 1.4f),
+        shortenedLessons = prefs.getBoolean("shortened_lessons", false),
+        hapticsEnabled = prefs.getBoolean("haptics_enabled", true),
+        hapticStrength = prefs.getFloat("haptic_strength", 0.5f).coerceIn(0f, 1f)
     )
 
     fun save(settings: AppearanceSettings) {
@@ -83,6 +92,10 @@ class SettingsStore(context: Context) {
             .putFloat("card_opacity", settings.cardOpacity.coerceIn(0.55f, 1f))
             .putBoolean("dock_labels", settings.dockLabels)
             .putBoolean("animations", settings.animations)
+            .putFloat("ui_scale", settings.uiScale.coerceIn(0.75f, 1.4f))
+            .putBoolean("shortened_lessons", settings.shortenedLessons)
+            .putBoolean("haptics_enabled", settings.hapticsEnabled)
+            .putFloat("haptic_strength", settings.hapticStrength.coerceIn(0f, 1f))
             .apply()
     }
 }

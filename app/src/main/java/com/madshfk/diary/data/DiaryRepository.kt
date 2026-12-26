@@ -122,7 +122,7 @@ class DiaryRepository(private val context: Context) {
         selectedDate: LocalDate
     ): String {
         val sb = StringBuilder()
-        sb.appendLine("Умник Дневник ${AppInfo.VERSION}")
+        sb.appendLine("weer diary ${AppInfo.VERSION}")
         sb.appendLine("Сегодня: ${LocalDate.now()}")
         sb.appendLine("guid: ${selectedGuid ?: "нет"}")
         sb.appendLine("Неделя с: $weekStart, выбран день: $selectedDate")
@@ -228,6 +228,12 @@ class DiaryRepository(private val context: Context) {
             sb.appendLine("Файлы оценок: ${marksFiles.joinToString(", ") { "${it.name} (${it.length()})" }.take(600)}")
         }
         return sb.toString().take(9000)
+    }
+
+    fun readCachedWeek(guid: String, weekStart: LocalDate): DiaryWeek? {
+        val date = formatRuDate(weekStart)
+        val cache = File(cacheDir, "${guid}_$date.json")
+        return readCachedDiary(cache, weekStart)
     }
 
     fun fetchMarks(cookie: String, guid: String, period: EduPeriod): MarksResult {

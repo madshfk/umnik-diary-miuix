@@ -49,6 +49,11 @@ fun homeworkKey(guid: String?, date: LocalDate, number: Int?, subject: String): 
 fun homeworkKey(guid: String?, date: LocalDate, lesson: Lesson): String =
     homeworkKey(guid, date, lesson.number, lesson.subject)
 
+fun dayNoteKey(date: LocalDate): String = "day|$date"
+
+fun lessonNoteKey(date: LocalDate, number: Int?, subject: String): String =
+    "lesson|$date|${number ?: 0}|${subject.trim().lowercase()}"
+
 class HomeworkStore(context: Context) {
     private val prefs = context.getSharedPreferences("diary_local", Context.MODE_PRIVATE)
 
@@ -155,6 +160,31 @@ class HomeworkStore(context: Context) {
             })
         }
         prefs.edit().putString("lessons_$guid", arr.toString()).apply()
+    }
+
+    // ---- Offline notes ----
+
+    fun loadNotes(guid: String): Map<String, String> {
+        val raw = prefs.getString("notes_$guid", null) ?: return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val out = LinkedHashMap<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = obj.optString(key, "")
+                if (value.isNotBlank()) out[key] = value
+            }
+            out
+        }.getOrDefault(emptyMap())
+    }
+
+    fun saveNotes(guid: String, notes: Map<String, String>) {
+        val obj = JSONObject()
+        for ((key, value) in notes) {
+            if (value.isNotBlank()) obj.put(key, value)
+        }
+        prefs.edit().putString("notes_$guid", obj.toString()).apply()
     }
 
     // ---- Marks history / widget snapshot ----

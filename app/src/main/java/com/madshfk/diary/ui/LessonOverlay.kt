@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,16 +49,24 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.madshfk.diary.DiaryViewModel
+import com.madshfk.diary.UiState
 import com.madshfk.diary.data.Lesson
+import com.madshfk.diary.data.effectiveLessonTime
+import com.madshfk.diary.data.lessonNoteKey
+import java.time.LocalDate
 
 data class ExpandedLesson(
     val lesson: Lesson,
-    val anchor: Rect
+    val anchor: Rect,
+    val date: LocalDate
 )
 
 @Composable
 fun LessonExpandedOverlay(
     expanded: ExpandedLesson,
+    state: UiState,
+    vm: DiaryViewModel,
     onClose: () -> Unit
 ) {
     val lesson = expanded.lesson
@@ -168,9 +177,15 @@ fun LessonExpandedOverlay(
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
+                        val (timeBegin, timeEnd) = effectiveLessonTime(
+                            lesson.number,
+                            lesson.timeBegin,
+                            lesson.timeEnd,
+                            state.appearance.shortenedLessons
+                        )
                         val time = buildString {
-                            lesson.timeBegin?.take(5)?.let { append(it) }
-                            lesson.timeEnd?.take(5)?.let {
+                            timeBegin?.take(5)?.let { append(it) }
+                            timeEnd?.take(5)?.let {
                                 if (isNotEmpty()) append(" – ")
                                 append(it)
                             }
@@ -246,6 +261,20 @@ fun LessonExpandedOverlay(
                         error = true
                     )
                 }
+
+                val noteKey = lessonNoteKey(expanded.date, lesson.number, lesson.subject)
+                val noteValue = state.notes[noteKey].orEmpty()
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = noteValue,
+                    onValueChange = { vm.setNote(noteKey, it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Заметка к уроку") },
+                    placeholder = { Text("Например: повторить теорему, взять линейку") },
+                    shape = RoundedCornerShape(18.dp),
+                    minLines = 2,
+                    maxLines = 5
+                )
 
                 val periodMark = lesson.periodMark?.trim().orEmpty()
                 if (periodMark.isNotEmpty() &&

@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.madshfk.diary.DiaryViewModel
@@ -35,8 +36,9 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 @Composable
 fun MainScreen(state: UiState, vm: DiaryViewModel) {
     var expanded by remember { mutableStateOf<ExpandedLesson?>(null) }
-    BackHandler(enabled = state.tab != 0 && expanded == null) { vm.selectTab(0) }
+    BackHandler(enabled = state.tab != 0 && expanded == null && !state.searchOpen) { vm.selectTab(0) }
     LaunchedEffect(state.tab) { expanded = null }
+    LaunchedEffect(state.searchOpen) { if (state.searchOpen) expanded = null }
 
     // Miuix LayerBackdrop: the content below is captured once and sampled by the glass dock
     // and by the edge blur strips.
@@ -47,6 +49,8 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
     var headerHeightPx by remember { mutableIntStateOf(0) }
     var rootHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val topInset = with(density) { headerHeightPx.toDp() }
     val screenHeightDp = with(density) { rootHeightPx.toDp() }
     // Высоты размытия задаются в процентах от высоты экрана (расширенные настройки).
@@ -55,7 +59,11 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
     val bottomBlurPx = with(density) { bottomBlurDp.roundToPx() }
     val topBlurPx = with(density) { topBlurDp.roundToPx() }
     // Контент прокручивается выше дока и нижней blur-полосы, чтобы ничего не перекрывалось.
-    val bottomInset = maxOf(bottomBlurDp, 92.dp) + 20.dp
+    val bottomInset = if (isLandscape) {
+        maxOf(bottomBlurDp, 62.dp) + 10.dp
+    } else {
+        maxOf(bottomBlurDp, 92.dp) + 20.dp
+    }
 
     CompositionLocalProvider(
         LocalAppearance provides appearance,
@@ -105,8 +113,8 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                             topInset = topInset,
                             onlyUnfinished = onlyUnfinished,
                             onToggleUnfinished = { onlyUnfinished = !onlyUnfinished },
-                            onLessonClick = { lesson, anchor ->
-                                expanded = ExpandedLesson(lesson, anchor)
+                            onLessonClick = { date, lesson, anchor ->
+                                expanded = ExpandedLesson(lesson, anchor, date)
                             }
                         )
                         1 -> MarksScreen(state, vm, topInset = topInset)
@@ -170,15 +178,22 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                 onSelect = vm::selectTab,
                 backdrop = backdrop,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                showLabels = appearance.dockLabels
+                showLabels = appearance.dockLabels,
+                maxWidthDp = if (isLandscape) 360 else null
             )
 
             val exp = expanded
             if (exp != null) {
                 LessonExpandedOverlay(
                     expanded = exp,
+                    state = state,
+                    vm = vm,
                     onClose = { expanded = null }
                 )
+            }
+
+            if (state.searchOpen) {
+                SearchOverlay(state = state, vm = vm)
             }
         }
     }

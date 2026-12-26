@@ -14,6 +14,7 @@ import com.madshfk.diary.data.ApiException
 import com.madshfk.diary.data.AppInfo
 import com.madshfk.diary.data.AppearanceSettings
 import com.madshfk.diary.data.AuthExpiredException
+import com.madshfk.diary.data.BackupCodec
 import com.madshfk.diary.data.DiaryRepository
 import com.madshfk.diary.data.DiaryWeek
 import com.madshfk.diary.data.EduPeriod
@@ -26,22 +27,38 @@ import com.madshfk.diary.data.Participant
 import com.madshfk.diary.data.SessionStore
 import com.madshfk.diary.data.SettingsStore
 import com.madshfk.diary.data.SubjectMarks
+import com.madshfk.diary.data.dayNoteKey
 import com.madshfk.diary.data.homeworkKey
+import com.madshfk.diary.data.lessonNoteKey
 import com.madshfk.diary.data.mondayOf
 import com.madshfk.diary.data.periodKeyOf
 import com.madshfk.diary.ui.cacheUpdatedText
 import com.madshfk.diary.widget.WidgetUpdater
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+data class SearchDayResult(
+    val date: LocalDate,
+    val lessons: List<Lesson>,
+    val dayNote: String? = null,
+    val matchedDate: Boolean = false
+)
 
 data class UiState(
     val loggedIn: Boolean = false,
@@ -75,7 +92,16 @@ data class UiState(
     val storedLessons: List<LocalLesson> = emptyList(),
     val diagnostics: String? = null,
     val diagnosticsLoading: Boolean = false,
-    val appearance: AppearanceSettings = AppearanceSettings()
+    val appearance: AppearanceSettings = AppearanceSettings(),
+    val notes: Map<String, String> = emptyMap(),
+    val searchOpen: Boolean = false,
+    val searchQuery: String = "",
+    val searchRange: String = "month",
+    val searchLoading: Boolean = false,
+    val searchDone: Int = 0,
+    val searchTotal: Int = 0,
+    val searchError: String? = null,
+    val searchResults: List<SearchDayResult> = emptyList()
 ) {
     val currentParticipant: Participant?
         get() = participants.firstOrNull { it.guid == selectedGuid }
@@ -90,6 +116,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     val state = _state.asStateFlow()
 
     private val clockFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    private var searchJob: Job? = null
 
     private fun errorWithTime(message: String): String =
         "${LocalTime.now().format(clockFormatter)} · $message"
@@ -108,7 +135,8 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 appearance = appearance,
                 homeworkStatuses = homeworkStore.loadStatuses(guid),
                 storedLessons = homeworkStore.loadLessons(guid),
-                marksHistory = homeworkStore.loadMarksHistory(guid)
+                marksHistory = homeworkStore.loadMarksHistory(guid),
+                notes = homeworkStore.loadNotes(guid)
             )
             loadDiary()
         } else {
@@ -158,6 +186,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                         homeworkStatuses = homeworkStore.loadStatuses(selected),
                         storedLessons = homeworkStore.loadLessons(selected),
                         marksHistory = homeworkStore.loadMarksHistory(selected),
+                        notes = homeworkStore.loadNotes(selected),
                         diagnostics = null,
                         diagnosticsLoading = false
                     )
@@ -447,7 +476,10 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 marksOfflineMessage = null,
                 homeworkStatuses = homeworkStore.loadStatuses(guid),
                 storedLessons = homeworkStore.loadLessons(guid),
-                marksHistory = homeworkStore.loadMarksHistory(guid)
+                marksHistory = homeworkStore.loadMarksHistory(guid),
+                notes = homeworkStore.loadNotes(guid),
+                searchResults = emptyList(),
+                searchOpen = false
             )
         }
         syncBackground(getApplication<Application>())
@@ -600,8 +632,289 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             cardSpacing = 1f,
             cardOpacity = 1f,
             dockLabels = true,
-            animations = true
+            animations = true,
+            uiScale = 1f,
+            shortenedLessons = false,
+            hapticsEnabled = true,
+            hapticStrength = 0.5f
         )
+    }
+
+    fun setUiScale(value: Float) = updateAppearance {
+        it.copy(uiScale = value.coerceIn(0.75f, 1.4f))
+    }
+
+    fun setShortenedLessons(enabled: Boolean) {
+        updateAppearance { it.copy(shortenedLessons = enabled) }
+        syncBackground(getApplication<Application>())
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) = updateAppearance { it.copy(hapticsEnabled = enabled) }
+
+    fun setHapticStrength(value: Float) = updateAppearance {
+        it.copy(hapticStrength = value.coerceIn(0f, 1f))
+    }
+
+    // ---- Notes ----
+
+    fun setNote(key: String, text: String) {
+        val guid = _state.value.selectedGuid ?: return
+        val updated = _state.value.notes.toMutableMap()
+        // Keep the raw text (including spaces while typing), drop only empty notes.
+        if (text.isBlank()) updated.remove(key) else updated[key] = text
+        homeworkStore.saveNotes(guid, updated)
+        _state.update { st -> if (st.selectedGuid == guid) st.copy(notes = updated) else st }
+    }
+
+    // ---- Backup ----
+
+    fun exportBackupText(): String = BackupCodec.export(getApplication())
+
+    fun importBackupText(text: String): Boolean {
+        val ok = BackupCodec.import(getApplication(), text)
+        if (!ok) return false
+        val appearance = settingsStore.load()
+        val guid = _state.value.selectedGuid
+        val notes = if (guid != null) homeworkStore.loadNotes(guid) else emptyMap()
+        val statuses = if (guid != null) homeworkStore.loadStatuses(guid) else emptyMap()
+        val stored = if (guid != null) homeworkStore.loadLessons(guid) else emptyList()
+        val history = if (guid != null) homeworkStore.loadMarksHistory(guid) else emptyList()
+        _state.update {
+            it.copy(
+                appearance = appearance,
+                notes = notes,
+                homeworkStatuses = statuses,
+                storedLessons = stored,
+                marksHistory = history
+            )
+        }
+        syncBackground(getApplication<Application>())
+        return true
+    }
+
+    // ---- Search ----
+
+    fun openSearch() = _state.update { it.copy(searchOpen = true) }
+
+    fun closeSearch() {
+        searchJob?.cancel()
+        _state.update { it.copy(searchOpen = false, searchLoading = false) }
+    }
+
+    fun setSearchQuery(query: String) {
+        _state.update { it.copy(searchQuery = query) }
+    }
+
+    fun setSearchRange(range: String) {
+        if (_state.value.searchRange == range) return
+        _state.update { it.copy(searchRange = range) }
+    }
+
+    fun runSearch() {
+        val s = _state.value
+        val q = s.searchQuery.trim()
+        val guid = s.selectedGuid
+        val cookie = store.cookie
+        searchJob?.cancel()
+        if (q.isEmpty() || guid == null) {
+            _state.update {
+                it.copy(
+                    searchLoading = false,
+                    searchResults = emptyList(),
+                    searchDone = 0,
+                    searchTotal = 0,
+                    searchError = null
+                )
+            }
+            return
+        }
+        val today = LocalDate.now()
+        val exactDate = parseSearchDate(q, today)
+        val rangeStart: LocalDate
+        val rangeEnd: LocalDate
+        val weeks: List<LocalDate>
+        if (exactDate != null) {
+            rangeStart = exactDate
+            rangeEnd = exactDate
+            weeks = listOf(mondayOf(exactDate))
+        } else {
+            when (s.searchRange) {
+                "week" -> {
+                    rangeStart = s.weekStart
+                    rangeEnd = s.weekStart.plusDays(6)
+                }
+                "all" -> {
+                    rangeEnd = s.weekStart.plusDays(6)
+                    val sept = LocalDate.of(today.year, 9, 1)
+                    val yearStart = if (today.isBefore(sept)) LocalDate.of(today.year - 1, 9, 1) else sept
+                    rangeStart = minOf(yearStart, rangeEnd.minusWeeks(12))
+                }
+                else -> {
+                    val base = s.selectedDate
+                    rangeStart = base.withDayOfMonth(1)
+                    rangeEnd = base.withDayOfMonth(base.lengthOfMonth())
+                }
+            }
+            val first = mondayOf(rangeStart)
+            val last = mondayOf(rangeEnd)
+            val list = ArrayList<LocalDate>()
+            var w = last
+            while (!w.isBefore(first)) {
+                list.add(w)
+                w = w.minusWeeks(1)
+            }
+            weeks = list
+        }
+        _state.update {
+            it.copy(
+                searchLoading = true,
+                searchError = null,
+                searchResults = emptyList(),
+                searchDone = 0,
+                searchTotal = weeks.size
+            )
+        }
+        searchJob = viewModelScope.launch {
+            try {
+                val weekResults = withContext(Dispatchers.IO) {
+                    val sem = Semaphore(4)
+                    weeks.map { week ->
+                        async {
+                            sem.withPermit {
+                                val loaded = runCatching {
+                                    val cached = repo.readCachedWeek(guid, week)
+                                    if (cached != null && cached.days.isNotEmpty()) cached
+                                    else if (!cookie.isNullOrBlank()) {
+                                        runCatching { repo.fetchDiary(cookie, guid, week) }.getOrNull() ?: cached
+                                    } else cached
+                                }.getOrNull()
+                                _state.update { st ->
+                                    st.copy(searchDone = (st.searchDone + 1).coerceAtMost(st.searchTotal))
+                                }
+                                week to (loaded?.days ?: emptyMap())
+                            }
+                        }
+                    }.awaitAll()
+                }
+                if (_state.value.searchQuery.trim() != q) return@launch
+                val notes = _state.value.notes
+                val needle = q.lowercase(Locale.ROOT)
+                val results = mutableListOf<SearchDayResult>()
+                for ((week, days) in weekResults) {
+                    if (exactDate != null) {
+                        if (mondayOf(exactDate) == week) {
+                            val lessons = days[exactDate].orEmpty()
+                            val note = notes[dayNoteKey(exactDate)]
+                            if (lessons.isNotEmpty() || !note.isNullOrBlank()) {
+                                results.add(
+                                    SearchDayResult(
+                                        date = exactDate,
+                                        lessons = lessons,
+                                        dayNote = note,
+                                        matchedDate = true
+                                    )
+                                )
+                            }
+                        }
+                    } else {
+                        val from = maxOf(week, rangeStart)
+                        val to = minOf(week.plusDays(6), rangeEnd)
+                        var d = from
+                        while (!d.isAfter(to)) {
+                            val lessons = days[d].orEmpty()
+                            val dayNote = notes[dayNoteKey(d)]
+                            val matched = lessons.filter { l ->
+                                val note = notes[lessonNoteKey(d, l.number, l.subject)]
+                                    ?.lowercase(Locale.ROOT).orEmpty()
+                                l.subject.lowercase(Locale.ROOT).contains(needle) ||
+                                    l.homework?.lowercase(Locale.ROOT)?.contains(needle) == true ||
+                                    l.topic?.lowercase(Locale.ROOT)?.contains(needle) == true ||
+                                    l.teacher?.lowercase(Locale.ROOT)?.contains(needle) == true ||
+                                    note.contains(needle)
+                            }
+                            if (matched.isNotEmpty()) {
+                                results.add(SearchDayResult(d, matched, dayNote, false))
+                            } else if (dayNote?.lowercase(Locale.ROOT)?.contains(needle) == true) {
+                                results.add(SearchDayResult(d, lessons, dayNote, false))
+                            }
+                            d = d.plusDays(1)
+                        }
+                    }
+                }
+                results.sortWith(compareByDescending<SearchDayResult> { it.date })
+                _state.update {
+                    it.copy(searchLoading = false, searchResults = results, searchDone = it.searchTotal)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        searchLoading = false,
+                        searchError = e.message ?: "Ошибка поиска"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun parseSearchDate(raw: String, today: LocalDate): LocalDate? {
+        val q = raw.trim().lowercase(Locale.ROOT)
+            .replace(",", " ")
+            .replace(Regex("\\s+"), " ")
+        val num = Regex("""^(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2,4}))?$""").find(q)
+        if (num != null) {
+            val d = num.groupValues[1].toIntOrNull() ?: return null
+            val m = num.groupValues[2].toIntOrNull() ?: return null
+            val yRaw = num.groupValues[3]
+            val y = if (yRaw.isNotBlank()) {
+                val v = yRaw.toIntOrNull() ?: return null
+                if (v < 100) 2000 + v else v
+            } else null
+            return buildSearchDate(y, m, d, today)
+        }
+        val w = Regex("""^(\d{1,2})\s+([а-яё]+)(?:\s+(\d{4}))?$""").find(q)
+        if (w != null) {
+            val d = w.groupValues[1].toIntOrNull() ?: return null
+            val m = monthFromWord(w.groupValues[2]) ?: return null
+            val y = w.groupValues[3].toIntOrNull()
+            return buildSearchDate(y, m, d, today)
+        }
+        return null
+    }
+
+    private fun buildSearchDate(year: Int?, month: Int, day: Int, today: LocalDate): LocalDate? {
+        if (month !in 1..12 || day !in 1..31) return null
+        return try {
+            if (year != null) {
+                LocalDate.of(year, month, day)
+            } else {
+                var d = LocalDate.of(today.year, month, day)
+                if (d.isAfter(today.plusDays(31))) d = d.minusYears(1)
+                d
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun monthFromWord(word: String): Int? {
+        val w = word.take(4)
+        return when {
+            w.startsWith("янв") -> 1
+            w.startsWith("фев") -> 2
+            w.startsWith("мар") -> 3
+            w.startsWith("апр") -> 4
+            word.startsWith("ма") -> 5
+            w.startsWith("июн") -> 6
+            w.startsWith("июл") -> 7
+            w.startsWith("авг") -> 8
+            w.startsWith("сен") -> 9
+            w.startsWith("окт") -> 10
+            w.startsWith("ноя") -> 11
+            w.startsWith("дек") -> 12
+            else -> null
+        }
     }
 
     fun setFontScale(value: Float) = updateAppearance { it.copy(fontScale = value.coerceIn(0.8f, 1.4f)) }
@@ -691,7 +1004,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             else -> "нет данных"
         }
         return buildString {
-            appendLine("Умник Дневник ${AppInfo.VERSION}")
+            appendLine("weer diary ${AppInfo.VERSION}")
             appendLine("Ученик: ${p?.name?.takeIf { it.isNotBlank() } ?: "—"}${p?.grade?.takeIf { it.isNotBlank() }?.let { ", $it класс" } ?: ""}")
             appendLine("Дневник: $diaryState")
             appendLine("Оценки: период ${s.selectedPeriod?.name ?: "—"} · $marksState")

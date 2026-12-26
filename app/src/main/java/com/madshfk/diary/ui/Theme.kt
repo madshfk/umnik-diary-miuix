@@ -95,6 +95,7 @@ val LocalCardDensity = compositionLocalOf { "normal" }
 val LocalAppearance = compositionLocalOf { AppearanceSettings() }
 val LocalBottomInset = compositionLocalOf { 130.dp }
 val LocalIsDarkTheme = compositionLocalOf { false }
+val LocalOled = compositionLocalOf { false }
 
 fun cardDensityScale(id: String): Float = when (id) {
     "compact" -> 0.72f
@@ -220,9 +221,10 @@ fun DiaryTheme(
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
+    val oled = appearance.themeMode == "oled"
     val dark = when (appearance.themeMode) {
         "light" -> false
-        "dark" -> true
+        "dark", "oled" -> true
         else -> systemDark
     }
     val seed = paletteSeed(appearance.palette, appearance.accent, appearance.customAccent)
@@ -238,11 +240,31 @@ fun DiaryTheme(
     }
     val baseDensity = LocalDensity.current
     val scale = appearance.fontScale.coerceIn(0.75f, 1.5f)
+    val uiScale = appearance.uiScale.coerceIn(0.75f, 1.4f)
     MiuixTheme(controller = controller) {
         val miuixColors = MiuixTheme.colorScheme
         val miuixTextStyles = MiuixTheme.textStyles
-        val materialColors = remember(miuixColors, dark) {
-            materialColorsFromMiuix(miuixColors, dark)
+        val materialColors = remember(miuixColors, dark, oled) {
+            val base = materialColorsFromMiuix(miuixColors, dark)
+            if (oled) {
+                base.copy(
+                    background = Color.Black,
+                    surface = Color.Black,
+                    onBackground = Color(0xFFE6E6E6),
+                    onSurface = Color(0xFFE6E6E6),
+                    onSurfaceVariant = Color(0xFFB3B3B3),
+                    surfaceVariant = Color(0xFF141414),
+                    surfaceContainerLowest = Color.Black,
+                    surfaceContainerLow = Color(0xFF070707),
+                    surfaceContainer = Color(0xFF0A0A0A),
+                    surfaceContainerHigh = Color(0xFF121212),
+                    surfaceContainerHighest = Color(0xFF1A1A1A),
+                    surfaceBright = Color(0xFF1C1C1C),
+                    surfaceDim = Color.Black,
+                    outline = Color(0xFF3A3A3A),
+                    outlineVariant = Color(0xFF242424)
+                )
+            } else base
         }
         val materialTypography = remember(miuixTextStyles) {
             materialTypographyFromMiuix(miuixTextStyles)
@@ -256,12 +278,13 @@ fun DiaryTheme(
             CompositionLocalProvider(
                 LocalContentColor provides materialColors.onBackground,
                 LocalDensity provides Density(
-                    density = baseDensity.density,
+                    density = baseDensity.density * uiScale,
                     fontScale = baseDensity.fontScale * scale
                 ),
                 LocalCardDensity provides appearance.cardDensity,
                 LocalAppearance provides appearance,
-                LocalIsDarkTheme provides dark
+                LocalIsDarkTheme provides dark,
+                LocalOled provides oled
             ) {
                 content()
             }
@@ -334,6 +357,10 @@ fun WallpaperBackground(
     customVersion: Long = 0L,
     modifier: Modifier = Modifier
 ) {
+    if (LocalOled.current) {
+        Box(modifier.then(Modifier.background(Color.Black)))
+        return
+    }
     val bg = MaterialTheme.colorScheme.background
     val dark = LocalIsDarkTheme.current
     if (wallpaperId == "custom") {
