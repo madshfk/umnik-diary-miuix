@@ -1,6 +1,7 @@
 package com.madshfk.diary.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -8,8 +9,10 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -46,6 +49,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -119,6 +123,9 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Book
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 @Composable
 fun DiaryHeaderOverlay(
@@ -1015,6 +1022,7 @@ private fun DaySchedulePage(
     val isToday = date == today
     val shortened = state.appearance.shortenedLessons
     var now by remember { mutableStateOf(LocalTime.now()) }
+    var noteExpanded by rememberSaveable(date) { mutableStateOf(false) }
     LaunchedEffect(isToday, date) {
         if (isToday) {
             while (true) {
@@ -1082,8 +1090,39 @@ private fun DaySchedulePage(
                     }
                 }
                 if (sameWeek) {
-                    item(key = "day_note") {
-                        DayNoteCard(date = date, state = state, vm = vm)
+                    item(key = "day_note_$date") {
+                        val noteValue = state.notes[dayNoteKey(date)].orEmpty()
+                        Column(Modifier.fillMaxWidth()) {
+                            DayNoteButton(
+                                expanded = noteExpanded,
+                                hasNote = noteValue.isNotBlank(),
+                                onClick = { noteExpanded = !noteExpanded }
+                            )
+                            AnimatedVisibility(
+                                visible = noteExpanded,
+                                enter = expandVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                ) + fadeIn(),
+                                exit = shrinkVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMedium
+                                    )
+                                ) + fadeOut()
+                            ) {
+                                Box(Modifier.padding(top = cardSpacing())) {
+                                    DayNoteCard(
+                                        date = date,
+                                        state = state,
+                                        vm = vm,
+                                        onCollapse = { noteExpanded = false }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 if (dayLessons == null) {
@@ -1205,10 +1244,54 @@ private fun DayNowBanner(
 }
 
 @Composable
+private fun DayNoteButton(
+    expanded: Boolean,
+    hasNote: Boolean,
+    onClick: () -> Unit
+) {
+    val active = expanded || hasNote
+    val bg by animateColorAsState(
+        targetValue = if (active) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "dayNoteButtonBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "dayNoteButtonFg"
+    )
+    val shape = RoundedCornerShape(13.dp)
+    val book = remember { MiuixIcons.Symbol.Book.toImageVector() }
+    Box(
+        modifier = Modifier
+            .bouncyClickable(pressedScale = 0.9f, onClick = onClick)
+            .size(40.dp)
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f), shape)
+            .semantics {
+                role = Role.Button
+                contentDescription = if (expanded) "Свернуть заметку дня" else "Заметка дня"
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = book,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(19.dp)
+        )
+    }
+}
+
+@Composable
 private fun DayNoteCard(
     date: LocalDate,
     state: UiState,
-    vm: DiaryViewModel
+    vm: DiaryViewModel,
+    onCollapse: () -> Unit = {}
 ) {
     val key = dayNoteKey(date)
     val value = state.notes[key].orEmpty()
@@ -1216,11 +1299,35 @@ private fun DayNoteCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(12.dp)
     ) {
-        Text(
-            text = "Заметка дня",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Заметка дня",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                modifier = Modifier
+                    .bouncyClickable(pressedScale = 0.88f, onClick = onCollapse)
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Свернуть заметку дня"
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
         Spacer(Modifier.height(4.dp))
         OutlinedTextField(
             value = value,

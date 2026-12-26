@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 
 object AppInfo {
-    const val VERSION = "1.2.0"
+    const val VERSION = "1.2.1"
 }
 
 data class Participant(

@@ -2,6 +2,9 @@ package com.madshfk.diary.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,27 +12,43 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.madshfk.diary.DiaryViewModel
 import com.madshfk.diary.UiState
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
@@ -51,7 +70,41 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
-    val topInset = with(density) { headerHeightPx.toDp() }
+    val statusBarPx = WindowInsets.statusBars.getTop(density).coerceAtLeast(0)
+    var headerOffsetPx by remember { mutableFloatStateOf(0f) }
+    var headerSettling by remember { mutableStateOf(false) }
+    val headerScope = rememberCoroutineScope()
+    val hideThresholdPx = with(density) { 48.dp.toPx() }
+
+    fun settleHeader(target: Float) {
+        if (headerSettling) return
+        val currentMax = (headerHeightPx - statusBarPx).coerceAtLeast(0).toFloat()
+        val clamped = target.coerceIn(0f, currentMax)
+        headerSettling = true
+        headerScope.launch {
+            animate(
+                initialValue = headerOffsetPx,
+                targetValue = clamped,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) { value, _ -> headerOffsetPx = value }
+            headerSettling = false
+        }
+    }
+
+    val maxHeaderHidePx = (headerHeightPx - statusBarPx).coerceAtLeast(0).toFloat()
+    val headerHiddenFraction = if (maxHeaderHidePx > 0f) {
+        (headerOffsetPx / maxHeaderHidePx).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val topInset = with(density) {
+        (headerHeightPx - headerOffsetPx)
+            .coerceAtLeast(statusBarPx.toFloat())
+            .toDp()
+    }
     val screenHeightDp = with(density) { rootHeightPx.toDp() }
     // Высоты размытия задаются в процентах от высоты экрана (расширенные настройки).
     val bottomBlurDp = screenHeightDp * (appearance.blurBottomHeight / 100f)
@@ -148,16 +201,42 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
 
             // Crisp headers drawn above the top blur strip with a dense scrim so
             // scrolling content never bleeds through the header text.
+            // Swipe the header up to tuck it away; tap the small pill to bring it back.
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .graphicsLayer { translationY = -headerOffsetPx }
                     .background(
                         MaterialTheme.colorScheme.surface.copy(
                             alpha = appearance.headerScrim.coerceIn(0.2f, 1f)
                         )
                     )
                     .onSizeChanged { headerHeightPx = it.height }
+                    .verticalDragAnywhere(
+                        onDragStart = {},
+                        onDrag = { delta ->
+                            if (!headerSettling) {
+                                val maxHide = (headerHeightPx - statusBarPx)
+                                    .coerceAtLeast(0).toFloat()
+                                headerOffsetPx = (headerOffsetPx - delta).coerceIn(0f, maxHide)
+                            }
+                        },
+                        onDragEnd = {
+                            if (!headerSettling) {
+                                val maxHide = (headerHeightPx - statusBarPx)
+                                    .coerceAtLeast(0).toFloat()
+                                settleHeader(if (headerOffsetPx > hideThresholdPx) maxHide else 0f)
+                            }
+                        },
+                        onDragCancel = {
+                            if (!headerSettling) {
+                                val maxHide = (headerHeightPx - statusBarPx)
+                                    .coerceAtLeast(0).toFloat()
+                                settleHeader(if (headerOffsetPx > hideThresholdPx) maxHide else 0f)
+                            }
+                        }
+                    )
             ) {
                 when (state.tab) {
                     0 -> DiaryHeaderOverlay(
@@ -172,6 +251,33 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                 }
             }
 
+            if (headerHiddenFraction > 0.05f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = with(density) { statusBarPx.toDp() } + 4.dp)
+                        .size(width = 72.dp, height = 28.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { settleHeader(0f) }
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "Показать шапку"
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 40.dp, height = 4.dp)
+                            .clip(CircleShape)
+                            .background(
+                                MaterialTheme.colorScheme.onSurface.copy(
+                                    alpha = 0.42f * headerHiddenFraction
+                                )
+                            )
+                    )
+                }
+            }
+
             // Miuix liquid-glass navigation bar; handles its own bottom inset padding.
             FloatingDock(
                 selectedIndex = state.tab,
@@ -179,7 +285,8 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                 backdrop = backdrop,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 showLabels = appearance.dockLabels,
-                maxWidthDp = if (isLandscape) 360 else null
+                maxWidthDp = if (isLandscape) 360 else null,
+                showToggle = isLandscape
             )
 
             val exp = expanded
