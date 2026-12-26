@@ -1,6 +1,9 @@
 package com.madshfk.diary.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,11 +34,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.madshfk.diary.DiaryViewModel
 import com.madshfk.diary.SearchDayResult
@@ -54,6 +67,78 @@ private val searchRanges = listOf(
     "month" to "Месяц",
     "all" to "Вся история"
 )
+
+@Composable
+fun SearchOverlayHost(
+    open: Boolean,
+    anchor: Rect,
+    state: UiState,
+    vm: DiaryViewModel
+) {
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
+    var composed by remember { mutableStateOf(false) }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(open) {
+        if (open) {
+            composed = true
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.86f,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        } else if (composed) {
+            progress.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.92f,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+            composed = false
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { rootSize = it.size }
+    ) {
+        if (composed) {
+            val w = rootSize.width.takeIf { it > 0 }?.toFloat() ?: 1f
+            val h = rootSize.height.takeIf { it > 0 }?.toFloat() ?: 1f
+            val p = progress.value.coerceIn(0f, 1.05f)
+            val a = if (anchor.width > 1f && anchor.height > 1f) {
+                anchor
+            } else {
+                Rect(w * 0.72f, 0f, w * 0.86f, h * 0.07f)
+            }
+            val startSx = (a.width / w).coerceIn(0.04f, 1f)
+            val startSy = (a.height / h).coerceIn(0.04f, 1f)
+            val scaleX = startSx + (1f - startSx) * p
+            val scaleY = startSy + (1f - startSy) * p
+            val tx = (a.center.x - w / 2f) * (1f - p)
+            val ty = (a.center.y - h / 2f) * (1f - p)
+            val contentAlpha = ((p - 0.05f) / 0.95f).coerceIn(0f, 1f)
+            val cornerDp = (24f * (1f - p.coerceIn(0f, 1f))).coerceAtLeast(0f).dp
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        this.scaleX = scaleX
+                        this.scaleY = scaleY
+                        translationX = tx
+                        translationY = ty
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        alpha = contentAlpha
+                    }
+                    .clip(RoundedCornerShape(cornerDp))
+            ) {
+                SearchOverlay(state = state, vm = vm)
+            }
+        }
+    }
+}
 
 @Composable
 fun SearchOverlay(
@@ -349,54 +434,75 @@ private fun SearchLessonRow(
             .fillMaxWidth()
             .background(
                 MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
-                RoundedCornerShape(12.dp)
+                RoundedCornerShape(14.dp)
             )
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = buildString {
-                    lesson.number?.let { append("$it. ") }
-                    append(lesson.subject)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (time.isNotBlank()) {
-                Spacer(Modifier.width(6.dp))
+        Row(verticalAlignment = Alignment.Top) {
+            lesson.number?.let { number ->
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = number.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = time,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = lesson.subject,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
+                if (time.isNotBlank()) {
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        text = time,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
         lesson.homework?.takeIf { it.isNotBlank() }?.let { hw ->
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(8.dp))
             val statusMark = when (status) {
-                HomeworkStatus.DONE -> " ✓"
+                HomeworkStatus.DONE -> " · выполнено ✓"
                 HomeworkStatus.DOING -> " · в работе"
                 else -> ""
             }
             Text(
-                text = "ДЗ: $hw$statusMark",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                text = "Домашнее задание",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = hw + statusMark,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
         note?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Заметка",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.tertiary
+            )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Заметка: $it",
+                text = it,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.tertiary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.colorScheme.tertiary
             )
         }
     }

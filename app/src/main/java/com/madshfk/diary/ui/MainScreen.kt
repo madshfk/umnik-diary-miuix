@@ -14,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -66,45 +69,61 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
     val quickMode = appearance.quickMode
     var onlyUnfinished by rememberSaveable { mutableStateOf(false) }
     var headerHeightPx by remember { mutableIntStateOf(0) }
+    var diaryTitleHeightPx by remember { mutableIntStateOf(0) }
+    var diaryPanelHeightPx by remember { mutableIntStateOf(0) }
+    var diaryPanelOffsetPx by remember { mutableFloatStateOf(0f) }
+    var diaryPanelSettling by remember { mutableStateOf(false) }
     var rootHeightPx by remember { mutableIntStateOf(0) }
+    var searchAnchor by remember { mutableStateOf(Rect.Zero) }
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val statusBarPx = WindowInsets.statusBars.getTop(density).coerceAtLeast(0)
-    var headerOffsetPx by remember { mutableFloatStateOf(0f) }
-    var headerSettling by remember { mutableStateOf(false) }
-    val headerScope = rememberCoroutineScope()
     val hideThresholdPx = with(density) { 48.dp.toPx() }
+    val scope = rememberCoroutineScope()
 
-    fun settleHeader(target: Float) {
-        if (headerSettling) return
-        val currentMax = (headerHeightPx - statusBarPx).coerceAtLeast(0).toFloat()
-        val clamped = target.coerceIn(0f, currentMax)
-        headerSettling = true
-        headerScope.launch {
+    fun settleDiaryPanel(target: Float) {
+        if (diaryPanelSettling) return
+        val maxOffset = diaryPanelHeightPx.coerceAtLeast(0).toFloat()
+        val clamped = target.coerceIn(0f, maxOffset)
+        diaryPanelSettling = true
+        scope.launch {
             animate(
-                initialValue = headerOffsetPx,
+                initialValue = diaryPanelOffsetPx,
                 targetValue = clamped,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
                     stiffness = Spring.StiffnessMediumLow
                 )
-            ) { value, _ -> headerOffsetPx = value }
-            headerSettling = false
+            ) { value, _ -> diaryPanelOffsetPx = value }
+            diaryPanelSettling = false
         }
     }
 
-    val maxHeaderHidePx = (headerHeightPx - statusBarPx).coerceAtLeast(0).toFloat()
-    val headerHiddenFraction = if (maxHeaderHidePx > 0f) {
-        (headerOffsetPx / maxHeaderHidePx).coerceIn(0f, 1f)
+    fun dragDiaryPanel(delta: Float) {
+        if (diaryPanelSettling) return
+        val maxOffset = diaryPanelHeightPx.coerceAtLeast(0).toFloat()
+        diaryPanelOffsetPx = (diaryPanelOffsetPx - delta).coerceIn(0f, maxOffset)
+    }
+
+    fun finishDiaryPanelDrag() {
+        if (diaryPanelSettling) return
+        val maxOffset = diaryPanelHeightPx.coerceAtLeast(0).toFloat()
+        settleDiaryPanel(if (diaryPanelOffsetPx > hideThresholdPx) maxOffset else 0f)
+    }
+
+    val panelHiddenFraction = if (diaryPanelHeightPx > 0) {
+        (diaryPanelOffsetPx / diaryPanelHeightPx).coerceIn(0f, 1f)
     } else {
         0f
     }
-    val topInset = with(density) {
-        (headerHeightPx - headerOffsetPx)
-            .coerceAtLeast(statusBarPx.toFloat())
-            .toDp()
+    val topInsetPx = if (state.tab == 0) {
+        (diaryTitleHeightPx + diaryPanelHeightPx - diaryPanelOffsetPx)
+            .coerceAtLeast(diaryTitleHeightPx.toFloat())
+    } else {
+        headerHeightPx.toFloat()
     }
+    val topInset = with(density) { topInsetPx.toDp() }
     val screenHeightDp = with(density) { rootHeightPx.toDp() }
     // Высоты размытия задаются в процентах от высоты экрана (расширенные настройки).
     val bottomBlurDp = screenHeightDp * (appearance.blurBottomHeight / 100f)
@@ -117,6 +136,13 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
     } else {
         maxOf(bottomBlurDp, 92.dp) + 20.dp
     }
+    val openSearch: (Rect) -> Unit = { anchor ->
+        searchAnchor = anchor
+        vm.openSearch()
+    }
+    val headerScrim = MaterialTheme.colorScheme.surface.copy(
+        alpha = appearance.headerScrim.coerceIn(0.2f, 1f)
+    )
 
     CompositionLocalProvider(
         LocalAppearance provides appearance,
@@ -168,7 +194,8 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                             onToggleUnfinished = { onlyUnfinished = !onlyUnfinished },
                             onLessonClick = { date, lesson, anchor ->
                                 expanded = ExpandedLesson(lesson, anchor, date)
-                            }
+                            },
+                            onOpenSearch = openSearch
                         )
                         1 -> MarksScreen(state, vm, topInset = topInset)
                         2 -> ProfileScreen(state, vm, topInset = topInset)
@@ -201,67 +228,85 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
 
             // Crisp headers drawn above the top blur strip with a dense scrim so
             // scrolling content never bleeds through the header text.
-            // Swipe the header up to tuck it away; tap the small pill to bring it back.
-            Box(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .graphicsLayer { translationY = -headerOffsetPx }
-                    .background(
-                        MaterialTheme.colorScheme.surface.copy(
-                            alpha = appearance.headerScrim.coerceIn(0.2f, 1f)
+            // On the diary tab the week title stays fixed while the date strip,
+            // pupil row and filter chips can be swiped up under it.
+            if (state.tab == 0) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(headerScrim)
+                            .onSizeChanged { diaryTitleHeightPx = it.height }
+                            .verticalDragAnywhere(
+                                onDrag = { delta -> dragDiaryPanel(delta) },
+                                onDragEnd = { finishDiaryPanelDrag() },
+                                onDragCancel = { finishDiaryPanelDrag() }
+                            )
+                    ) {
+                        DiaryTitleHeader(
+                            state = state,
+                            vm = vm,
+                            onOpenSearch = openSearch
                         )
-                    )
-                    .onSizeChanged { headerHeightPx = it.height }
-                    .verticalDragAnywhere(
-                        onDragStart = {},
-                        onDrag = { delta ->
-                            if (!headerSettling) {
-                                val maxHide = (headerHeightPx - statusBarPx)
-                                    .coerceAtLeast(0).toFloat()
-                                headerOffsetPx = (headerOffsetPx - delta).coerceIn(0f, maxHide)
-                            }
-                        },
-                        onDragEnd = {
-                            if (!headerSettling) {
-                                val maxHide = (headerHeightPx - statusBarPx)
-                                    .coerceAtLeast(0).toFloat()
-                                settleHeader(if (headerOffsetPx > hideThresholdPx) maxHide else 0f)
-                            }
-                        },
-                        onDragCancel = {
-                            if (!headerSettling) {
-                                val maxHide = (headerHeightPx - statusBarPx)
-                                    .coerceAtLeast(0).toFloat()
-                                settleHeader(if (headerOffsetPx > hideThresholdPx) maxHide else 0f)
-                            }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clipToBounds()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer { translationY = -diaryPanelOffsetPx }
+                                .background(headerScrim)
+                                .onSizeChanged { diaryPanelHeightPx = it.height }
+                                .verticalDragAnywhere(
+                                    onDrag = { delta -> dragDiaryPanel(delta) },
+                                    onDragEnd = { finishDiaryPanelDrag() },
+                                    onDragCancel = { finishDiaryPanelDrag() }
+                                )
+                        ) {
+                            DiaryPanelHeader(
+                                state = state,
+                                vm = vm,
+                                onlyUnfinished = onlyUnfinished,
+                                onToggleUnfinished = { onlyUnfinished = !onlyUnfinished },
+                                onOpenSearch = openSearch
+                            )
                         }
-                    )
-            ) {
-                when (state.tab) {
-                    0 -> DiaryHeaderOverlay(
-                        state = state,
-                        vm = vm,
-                        onlyUnfinished = onlyUnfinished,
-                        onToggleUnfinished = { onlyUnfinished = !onlyUnfinished }
-                    )
-                    1 -> MarksHeaderOverlay(state, vm)
-                    2 -> ProfileHeaderOverlay()
-                    else -> SettingsHeaderOverlay()
+                    }
+                }
+            } else {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .background(headerScrim)
+                        .onSizeChanged { headerHeightPx = it.height }
+                ) {
+                    when (state.tab) {
+                        1 -> MarksHeaderOverlay(state, vm)
+                        2 -> ProfileHeaderOverlay()
+                        else -> SettingsHeaderOverlay()
+                    }
                 }
             }
 
-            if (headerHiddenFraction > 0.05f) {
+            if (state.tab == 0 && diaryPanelHeightPx > 0 && panelHiddenFraction > 0.05f) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = with(density) { statusBarPx.toDp() } + 4.dp)
+                        .padding(top = with(density) { diaryTitleHeightPx.toDp() } + 4.dp)
                         .size(width = 72.dp, height = 28.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable { settleHeader(0f) }
+                        .clickable { settleDiaryPanel(0f) }
                         .semantics {
                             role = Role.Button
-                            contentDescription = "Показать шапку"
+                            contentDescription = "Показать панель"
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -271,7 +316,7 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                             .clip(CircleShape)
                             .background(
                                 MaterialTheme.colorScheme.onSurface.copy(
-                                    alpha = 0.42f * headerHiddenFraction
+                                    alpha = 0.42f * panelHiddenFraction
                                 )
                             )
                     )
@@ -299,9 +344,12 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                 )
             }
 
-            if (state.searchOpen) {
-                SearchOverlay(state = state, vm = vm)
-            }
+            SearchOverlayHost(
+                open = state.searchOpen,
+                anchor = searchAnchor,
+                state = state,
+                vm = vm
+            )
         }
     }
 }

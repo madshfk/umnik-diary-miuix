@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -47,12 +46,10 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 /**
  * Bottom dock built from Miuix 0.9.5's liquid-glass [GlassNavigationBar].
  * The bar samples and refracts the content behind it through [backdrop].
- * Swipe down to tuck it away; drag up anywhere over it (or from the bottom edge)
- * to bring it back with a bouncy spring.
  *
- * In landscape [showToggle] adds a small tap strip above the dock; tapping the
- * strip hides or reveals the dock without needing a precise swipe. Portrait keeps
- * the original swipe-only behaviour.
+ * In portrait the dock is always visible, so swiping across its tabs can never
+ * hide it by accident. In landscape [showToggle] draws a small tap strip above
+ * the dock; tapping it hides or reveals the bar.
  */
 @Composable
 fun FloatingDock(
@@ -90,7 +87,6 @@ fun FloatingDock(
     }
     val density = LocalDensity.current
     val maxDragPx = with(density) { 190.dp.toPx() }
-    val hideThresholdPx = with(density) { 52.dp.toPx() }
     val scope = rememberCoroutineScope()
     val tap = rememberTapHaptic()
     var dragOffset by remember { mutableFloatStateOf(0f) }
@@ -114,31 +110,12 @@ fun FloatingDock(
     }
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalDragAnywhere(
-                onDragStart = {},
-                onDrag = { delta ->
-                    if (!settling) {
-                        dragOffset = (dragOffset + delta).coerceIn(0f, maxDragPx)
-                    }
-                },
-                onDragEnd = {
-                    if (!settling) {
-                        settleTo(if (dragOffset > hideThresholdPx) maxDragPx else 0f)
-                    }
-                },
-                onDragCancel = {
-                    if (!settling) {
-                        settleTo(if (dragOffset > hideThresholdPx) maxDragPx else 0f)
-                    }
-                }
-            ),
+        modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter
     ) {
         Box(
             modifier = Modifier
-                .graphicsLayer { translationY = dragOffset }
+                .graphicsLayer { translationY = if (showToggle) dragOffset else 0f }
                 .onSizeChanged { barHeightPx = it.height }
                 .then(
                     if (maxWidthDp != null) {
@@ -179,8 +156,10 @@ fun FloatingDock(
                     .size(width = 72.dp, height = 28.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .clickable {
-                        tap()
-                        settleTo(if (hidden) 0f else maxDragPx)
+                        if (!settling) {
+                            tap()
+                            settleTo(if (hidden) 0f else maxDragPx)
+                        }
                     }
                     .semantics {
                         role = Role.Button
@@ -196,21 +175,6 @@ fun FloatingDock(
                             MaterialTheme.colorScheme.onSurface.copy(
                                 alpha = 0.38f + 0.17f * hiddenFraction
                             )
-                        )
-                )
-            }
-        } else {
-            // Small handle appears when the dock is tucked away, showing where to swipe up.
-            val hiddenFraction = (dragOffset / maxDragPx).coerceIn(0f, 1f)
-            if (hiddenFraction > 0.05f) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 8.dp)
-                        .size(width = 38.dp, height = 4.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Color.White.copy(alpha = 0.55f * hiddenFraction)
                         )
                 )
             }

@@ -69,6 +69,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,6 +84,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -90,6 +92,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -128,11 +131,37 @@ import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
 @Composable
-fun DiaryHeaderOverlay(
+fun DiaryTitleHeader(
+    state: UiState,
+    vm: DiaryViewModel,
+    onOpenSearch: (Rect) -> Unit
+) {
+    val configuration = LocalConfiguration.current
+    val landscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val offline = state.diaryOffline || state.diary?.offline == true
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+    ) {
+        WeekHeader(state, vm, dense = landscape, onOpenSearch = onOpenSearch)
+        if (offline) {
+            OfflineBanner(
+                message = state.diaryOfflineMessage ?: state.diary?.offlineMessage,
+                fetchedAt = state.diaryFetchedAt ?: state.diary?.fetchedAt,
+                onRetry = vm::refresh
+            )
+        }
+    }
+}
+
+@Composable
+fun DiaryPanelHeader(
     state: UiState,
     vm: DiaryViewModel,
     onlyUnfinished: Boolean,
-    onToggleUnfinished: () -> Unit
+    onToggleUnfinished: () -> Unit,
+    onOpenSearch: (Rect) -> Unit
 ) {
     val compact = state.appearance.compactMode
     val configuration = LocalConfiguration.current
@@ -148,20 +177,7 @@ fun DiaryHeaderOverlay(
                     ?: HomeworkStatus.TODO) != HomeworkStatus.DONE
         }.sortedWith(compareBy({ it.date }, { it.number ?: Int.MAX_VALUE }))
     }
-    val offline = state.diaryOffline || state.diary?.offline == true
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-    ) {
-        WeekHeader(state, vm, dense = landscape)
-        if (offline) {
-            OfflineBanner(
-                message = state.diaryOfflineMessage ?: state.diary?.offlineMessage,
-                fetchedAt = state.diaryFetchedAt ?: state.diary?.fetchedAt,
-                onRetry = vm::refresh
-            )
-        }
+    Column(modifier = Modifier.fillMaxWidth()) {
         when {
             landscape -> {
                 SwipeableDateStrip(state, vm, dense = true)
@@ -175,7 +191,7 @@ fun DiaryHeaderOverlay(
             !compact -> {
                 SwipeableDateStrip(state, vm)
                 Spacer(Modifier.height(4.dp))
-                ParticipantRow(state, vm, compact = false)
+                ParticipantRow(state, vm, compact = false, onOpenSearch = onOpenSearch)
                 DiaryControls(
                     onlyUnfinished = onlyUnfinished,
                     onToggleUnfinished = onToggleUnfinished,
@@ -208,7 +224,8 @@ fun DiaryScreen(
     topInset: Dp = 0.dp,
     onlyUnfinished: Boolean = false,
     onToggleUnfinished: () -> Unit = {},
-    onLessonClick: (LocalDate, Lesson, Rect) -> Unit = { _, _, _ -> }
+    onLessonClick: (LocalDate, Lesson, Rect) -> Unit = { _, _, _ -> },
+    onOpenSearch: (Rect) -> Unit = { vm.openSearch() }
 ) {
     val compact = state.appearance.compactMode
     var showOverdue by rememberSaveable { mutableStateOf(false) }
@@ -232,7 +249,7 @@ fun DiaryScreen(
             ) {
                 CompactDateColumn(state, vm)
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    ParticipantRow(state, vm, compact = true)
+                    ParticipantRow(state, vm, compact = true, onOpenSearch = onOpenSearch)
                     DiaryControls(
                         onlyUnfinished = onlyUnfinished,
                         onToggleUnfinished = onToggleUnfinished,
@@ -418,9 +435,15 @@ private fun shortDateText(date: LocalDate): String =
     "${date.dayOfMonth} ${monthNameGenitive(date.monthValue)}"
 
 @Composable
-private fun WeekHeader(state: UiState, vm: DiaryViewModel, dense: Boolean = false) {
+private fun WeekHeader(
+    state: UiState,
+    vm: DiaryViewModel,
+    dense: Boolean = false,
+    onOpenSearch: (Rect) -> Unit = { vm.openSearch() }
+) {
     val context = LocalContext.current
     val todayMonday = remember { mondayOf(LocalDate.now()) }
+    var searchBounds by remember { mutableStateOf(Rect.Zero) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -441,8 +464,10 @@ private fun WeekHeader(state: UiState, vm: DiaryViewModel, dense: Boolean = fals
         if (dense) {
             Spacer(Modifier.width(4.dp))
             ExpressiveIconButton(
-                onClick = vm::openSearch,
-                modifier = Modifier.size(36.dp)
+                onClick = { onOpenSearch(searchBounds) },
+                modifier = Modifier
+                    .size(36.dp)
+                    .onGloballyPositioned { searchBounds = it.boundsInRoot() }
             ) {
                 Icon(
                     Icons.Default.Search,
@@ -792,8 +817,14 @@ private fun CompactDayChip(
 }
 
 @Composable
-private fun ParticipantRow(state: UiState, vm: DiaryViewModel, compact: Boolean) {
+private fun ParticipantRow(
+    state: UiState,
+    vm: DiaryViewModel,
+    compact: Boolean,
+    onOpenSearch: (Rect) -> Unit = { vm.openSearch() }
+) {
     val context = LocalContext.current
+    var searchBounds by remember { mutableStateOf(Rect.Zero) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -833,7 +864,12 @@ private fun ParticipantRow(state: UiState, vm: DiaryViewModel, compact: Boolean)
                 )
             }
         }
-        ExpressiveIconButton(onClick = vm::openSearch, modifier = Modifier.size(36.dp)) {
+        ExpressiveIconButton(
+            onClick = { onOpenSearch(searchBounds) },
+            modifier = Modifier
+                .size(36.dp)
+                .onGloballyPositioned { searchBounds = it.boundsInRoot() }
+        ) {
             Icon(
                 Icons.Default.Search,
                 contentDescription = "Поиск",
@@ -1022,7 +1058,37 @@ private fun DaySchedulePage(
     val isToday = date == today
     val shortened = state.appearance.shortenedLessons
     var now by remember { mutableStateOf(LocalTime.now()) }
-    var noteExpanded by rememberSaveable(date) { mutableStateOf(false) }
+    var noteOpen by remember(date) { mutableStateOf(false) }
+    var noteComposed by remember(date) { mutableStateOf(false) }
+    val noteProgress = remember(date) { Animatable(0f) }
+    var noteButtonBounds by remember { mutableStateOf(Rect.Zero) }
+    var noteAnchor by remember { mutableStateOf(Rect.Zero) }
+    var pageOrigin by remember { mutableStateOf(Offset.Zero) }
+    var noteCardWidth by remember { mutableIntStateOf(0) }
+    var noteCardHeight by remember { mutableIntStateOf(0) }
+    val pageDensity = LocalDensity.current
+    LaunchedEffect(noteOpen, noteCardHeight) {
+        if (noteOpen && noteCardHeight > 0) {
+            noteProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.86f,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        } else if (!noteOpen && noteComposed) {
+            noteProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.92f,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+            noteComposed = false
+            noteCardWidth = 0
+            noteCardHeight = 0
+        }
+    }
     LaunchedEffect(isToday, date) {
         if (isToday) {
             while (true) {
@@ -1030,6 +1096,9 @@ private fun DaySchedulePage(
                 delay(1_000)
             }
         }
+    }
+    val closeNote = {
+        if (noteOpen) noteOpen = false
     }
     when {
         isSelected && state.diaryLoading && state.diary == null -> {
@@ -1059,101 +1128,144 @@ private fun DaySchedulePage(
             } else {
                 -1
             }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = topInset + 8.dp,
-                    bottom = LocalBottomInset.current
-                ),
-                verticalArrangement = Arrangement.spacedBy(cardSpacing())
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { pageOrigin = it.positionInRoot() }
             ) {
-                val err = state.diaryError
-                if (isSelected && err != null) {
-                    item {
-                        Text(
-                            text = err,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-                if (isToday && !allLessons.isNullOrEmpty() && dayLessons != null) {
-                    item(key = "now_banner") {
-                        DayNowBanner(
-                            lessons = allLessons,
-                            shortened = shortened,
-                            now = now
-                        )
-                    }
-                }
-                if (sameWeek) {
-                    item(key = "day_note_$date") {
-                        val noteValue = state.notes[dayNoteKey(date)].orEmpty()
-                        Column(Modifier.fillMaxWidth()) {
-                            DayNoteButton(
-                                expanded = noteExpanded,
-                                hasNote = noteValue.isNotBlank(),
-                                onClick = { noteExpanded = !noteExpanded }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = topInset + 8.dp,
+                        bottom = LocalBottomInset.current
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(cardSpacing())
+                ) {
+                    val err = state.diaryError
+                    if (isSelected && err != null) {
+                        item {
+                            Text(
+                                text = err,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
                             )
-                            AnimatedVisibility(
-                                visible = noteExpanded,
-                                enter = expandVertically(
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessMediumLow
-                                    )
-                                ) + fadeIn(),
-                                exit = shrinkVertically(
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = Spring.StiffnessMedium
-                                    )
-                                ) + fadeOut()
-                            ) {
-                                Box(Modifier.padding(top = cardSpacing())) {
-                                    DayNoteCard(
-                                        date = date,
-                                        state = state,
-                                        vm = vm,
-                                        onCollapse = { noteExpanded = false }
-                                    )
+                        }
+                    }
+                    if (isToday && !allLessons.isNullOrEmpty() && dayLessons != null) {
+                        item(key = "now_banner") {
+                            DayNowBanner(
+                                lessons = allLessons,
+                                shortened = shortened,
+                                now = now
+                            )
+                        }
+                    }
+                    if (sameWeek) {
+                        item(key = "day_note_$date") {
+                            val noteValue = state.notes[dayNoteKey(date)].orEmpty()
+                            DayNoteButton(
+                                expanded = noteOpen,
+                                hasNote = noteValue.isNotBlank(),
+                                modifier = Modifier.onGloballyPositioned {
+                                    noteButtonBounds = it.boundsInRoot()
+                                },
+                                onClick = {
+                                    if (noteOpen) {
+                                        noteOpen = false
+                                    } else {
+                                        noteAnchor = Rect(
+                                            left = noteButtonBounds.left - pageOrigin.x,
+                                            top = noteButtonBounds.top - pageOrigin.y,
+                                            right = noteButtonBounds.right - pageOrigin.x,
+                                            bottom = noteButtonBounds.bottom - pageOrigin.y
+                                        )
+                                        noteOpen = true
+                                        noteComposed = true
+                                    }
                                 }
+                            )
+                        }
+                    }
+                    if (dayLessons == null) {
+                        item {
+                            LoadingDayCard(date)
+                        }
+                    } else if (dayLessons.isEmpty()) {
+                        item {
+                            if (onlyUnfinished && !allLessons.isNullOrEmpty()) {
+                                FilterEmptyCard()
+                            } else {
+                                EmptyDayCard(state, date)
+                            }
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = dayLessons,
+                            key = { index, lesson ->
+                                "${date}_${index}_${lesson.number}_${lesson.subject}"
+                            }
+                        ) { index, lesson ->
+                            AppearItem(index = index) {
+                                LessonCard(
+                                    lesson = lesson,
+                                    date = date,
+                                    state = state,
+                                    vm = vm,
+                                    isCurrent = isToday && index == currentIndex,
+                                    onClick = { anchor -> onLessonClick(date, lesson, anchor) }
+                                )
                             }
                         }
                     }
                 }
-                if (dayLessons == null) {
-                    item {
-                        LoadingDayCard(date)
-                    }
-                } else if (dayLessons.isEmpty()) {
-                    item {
-                        if (onlyUnfinished && !allLessons.isNullOrEmpty()) {
-                            FilterEmptyCard()
-                        } else {
-                            EmptyDayCard(state, date)
-                        }
-                    }
-                } else {
-                    itemsIndexed(
-                        items = dayLessons,
-                        key = { index, lesson ->
-                            "${date}_${index}_${lesson.number}_${lesson.subject}"
-                        }
-                    ) { index, lesson ->
-                        AppearItem(index = index) {
-                            LessonCard(
-                                lesson = lesson,
-                                date = date,
-                                state = state,
-                                vm = vm,
-                                isCurrent = isToday && index == currentIndex,
-                                onClick = { anchor -> onLessonClick(date, lesson, anchor) }
-                            )
-                        }
+
+                if (noteComposed && sameWeek) {
+                    val gapPx = with(pageDensity) { 6.dp.toPx() }
+                    val targetLeftPx = with(pageDensity) { 16.dp.toPx() }
+                    val targetTopPx = noteAnchor.bottom + gapPx
+                    val targetTopDp = with(pageDensity) { targetTopPx.toDp() }
+                    val cardW = noteCardWidth.toFloat().coerceAtLeast(1f)
+                    val cardH = noteCardHeight.toFloat().coerceAtLeast(1f)
+                    val p = noteProgress.value.coerceIn(0f, 1.05f)
+                    val hasAnchor = noteAnchor.width > 1f && noteAnchor.height > 1f
+                    val startSx = if (hasAnchor) {
+                        (noteAnchor.width / cardW).coerceIn(0.04f, 1f)
+                    } else 0.1f
+                    val startSy = if (hasAnchor) {
+                        (noteAnchor.height / cardH).coerceIn(0.04f, 1f)
+                    } else 0.1f
+                    val scaleX = startSx + (1f - startSx) * p
+                    val scaleY = startSy + (1f - startSy) * p
+                    val tx = if (hasAnchor) (noteAnchor.left - targetLeftPx) * (1f - p) else 0f
+                    val ty = if (hasAnchor) (noteAnchor.top - targetTopPx) * (1f - p) else 0f
+                    val contentAlpha = ((p - 0.05f) / 0.95f).coerceIn(0f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = targetTopDp)
+                            .graphicsLayer {
+                                this.scaleX = scaleX
+                                this.scaleY = scaleY
+                                translationX = tx
+                                translationY = ty
+                                transformOrigin = TransformOrigin(0f, 0f)
+                                alpha = contentAlpha
+                            }
+                            .onSizeChanged {
+                                noteCardWidth = it.width
+                                noteCardHeight = it.height
+                            }
+                    ) {
+                        DayNoteCard(
+                            date = date,
+                            state = state,
+                            vm = vm,
+                            onCollapse = closeNote
+                        )
                     }
                 }
             }
@@ -1247,7 +1359,8 @@ private fun DayNowBanner(
 private fun DayNoteButton(
     expanded: Boolean,
     hasNote: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val active = expanded || hasNote
     val bg by animateColorAsState(
@@ -1274,7 +1387,8 @@ private fun DayNoteButton(
             .semantics {
                 role = Role.Button
                 contentDescription = if (expanded) "Свернуть заметку дня" else "Заметка дня"
-            },
+            }
+            .then(modifier),
         contentAlignment = Alignment.Center
     ) {
         Icon(
