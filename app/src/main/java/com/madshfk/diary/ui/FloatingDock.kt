@@ -142,7 +142,6 @@ fun FloatingDock(
                     compactProgress = compactProgress,
                     compactSize = CompactBottomControlSize,
                     style = style,
-                    equalHorizontalTabs = compact,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = sideMargin)
@@ -168,7 +167,6 @@ fun FloatingDock(
                     onExpand = {},
                     compactProgress = compactProgress,
                     style = style,
-                    equalHorizontalTabs = compact,
                     detachTrailingItem = true,
                     modifier = Modifier
                         .fillMaxWidth()
