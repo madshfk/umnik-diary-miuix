@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -263,7 +264,10 @@ fun ExpressiveIconButton(
     content: @Composable () -> Unit
 ) {
     val tap = rememberTapHaptic()
-    if (isGlasmioDesign(LocalAppearance.current)) {
+    val appearance = LocalAppearance.current
+    val glasmio = isGlasmioDesign(appearance)
+    val glass = useGlasmioGlass(appearance)
+    if (glass) {
         GlasmioIconButton(
             onClick = {
                 tap()
@@ -277,6 +281,20 @@ fun ExpressiveIconButton(
     }
     // HyperOS 4 style: soft translucent pill with a thin outline.
     val shape = CircleShape
+    if (glasmio) {
+        IconButton(
+            onClick = {
+                tap()
+                onClick()
+            },
+            modifier = modifier
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), shape),
+            content = content
+        )
+        return
+    }
     IconButton(
         onClick = {
             tap()
@@ -317,21 +335,40 @@ fun ExpressiveCard(
     }
     val tap = rememberTapHaptic()
     if (isGlasmioDesign(appearance)) {
-        val shape = RoundedCornerShape(radius)
-        GlassSurface(
-            modifier = modifier.then(
-                if (border != null) Modifier.border(border, shape) else Modifier
-            ),
-            shape = ContinuousRoundedRectangle(radius),
-            onClick = onClick?.let { action ->
-                {
+        // Glasmio-карточка: лёгкая полупрозрачная подложка с тонкой обводкой.
+        // Живое стекло (GlassSurface) на каждой карточке списка слишком дорого для GPU,
+        // поэтому шейдерное стекло остаётся только у дока, панелей и кнопок.
+        val gShape = RoundedCornerShape(radius)
+        val tint = if (color != Color.Unspecified) color else MaterialTheme.colorScheme.surface
+        val cardModifier = modifier.then(
+            if (border != null) Modifier.border(border, gShape) else Modifier
+        )
+        if (onClick != null) {
+            Surface(
+                onClick = {
                     tap()
-                    action()
-                }
-            },
-            contentAlignment = Alignment.TopStart
-        ) {
-            Column(modifier = Modifier.padding(padding), content = content)
+                    onClick()
+                },
+                modifier = cardModifier,
+                shape = gShape,
+                color = tint.copy(alpha = 0.92f),
+                border = if (border == null) {
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                } else null
+            ) {
+                Column(modifier = Modifier.padding(padding), content = content)
+            }
+        } else {
+            Surface(
+                modifier = cardModifier,
+                shape = gShape,
+                color = tint.copy(alpha = 0.92f),
+                border = if (border == null) {
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                } else null
+            ) {
+                Column(modifier = Modifier.padding(padding), content = content)
+            }
         }
         return
     }

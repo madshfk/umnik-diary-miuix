@@ -637,7 +637,7 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Без размытия — меньше нагрузка и расход батареи",
+                            text = "Без размытия и стеклянных шейдеров (включая Glasmio) — меньше нагрузка и расход батареи",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

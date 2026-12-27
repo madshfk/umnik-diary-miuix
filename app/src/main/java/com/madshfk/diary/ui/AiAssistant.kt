@@ -3,11 +3,13 @@ package com.madshfk.diary.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,6 +18,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -37,10 +42,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Send
@@ -55,8 +62,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,9 +75,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -77,11 +88,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.madshfk.diary.DiaryViewModel
 import com.madshfk.diary.UiState
 import io.github.neoruaa.glasmio.glass.GlassSurface
+import kotlinx.coroutines.launch
 
 /**
  * Плавающая кнопка ИИ-помощника (цвет акцента, чёрные мигающие глазки) и выезжающая снизу панель:
@@ -97,112 +108,99 @@ fun AiAssistantHost(
     val hasKey = appearance.aiApiKey.isNotBlank()
     var panelOpen by remember { mutableStateOf(false) }
     var panelMode by remember { mutableStateOf("chat") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
 
-    BackHandler(enabled = panelOpen) { panelOpen = false }
+    fun closePanel() {
+        keyboard?.hide()
+        focus.clearFocus()
+        panelOpen = false
+    }
+
+    BackHandler(enabled = panelOpen) { closePanel() }
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (panelOpen) {
-            val scrimAlpha by animateFloatAsState(
-                targetValue = 1f,
-                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                label = "aiScrim"
-            )
+        AnimatedVisibility(
+            visible = panelOpen,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.38f * scrimAlpha))
+                    .background(Color.Black.copy(alpha = 0.38f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
-                    ) { panelOpen = false }
+                    ) { closePanel() }
             )
         }
 
         AnimatedVisibility(
             visible = panelOpen,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding(),
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
         ) {
-            val panelShape: Shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
-            val panelModifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.76f)
-                .shadow(18.dp, panelShape)
-            val glass = isGlasmioDesign(appearance)
-            if (glass) {
-                GlassSurface(
-                    modifier = panelModifier,
-                    shape = panelShape,
-                    contentAlignment = Alignment.TopStart
-                ) {
-                    AiPanelBody(
-                        state = state,
-                        vm = vm,
-                        panelMode = panelMode,
-                        onChangeMode = { panelMode = it },
-                        onClose = { panelOpen = false },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            } else {
-                Surface(
-                    modifier = panelModifier,
-                    shape = panelShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    tonalElevation = 3.dp
-                ) {
-                    AiPanelBody(
-                        state = state,
-                        vm = vm,
-                        panelMode = panelMode,
-                        onChangeMode = { panelMode = it },
-                        onClose = { panelOpen = false },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
+            AiPanel(
+                state = state,
+                vm = vm,
+                panelMode = panelMode,
+                onChangeMode = { mode ->
+                    keyboard?.hide()
+                    focus.clearFocus()
+                    panelMode = mode
+                },
+                onClose = ::closePanel,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
-        // Плавающая кнопка над доком.
-        val interaction = remember { MutableInteractionSource() }
-        val pressed by interaction.collectIsPressedAsState()
-        val tap = rememberTapHaptic()
-        val buttonScale by animateFloatAsState(
-            targetValue = if (pressed) 0.9f else 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMedium
-            ),
-            label = "aiButtonScale"
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = LocalBottomInset.current - 4.dp)
-                .size(56.dp)
-                .graphicsLayer {
-                    scaleX = buttonScale
-                    scaleY = buttonScale
-                }
-                .shadow(10.dp, CircleShape)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null
-                ) {
-                    tap()
-                    panelMode = if (hasKey) "chat" else "key"
-                    panelOpen = true
-                }
-                .semantics {
-                    role = Role.Button
-                    contentDescription = "ИИ-помощник"
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            AiEyes()
+        // Плавающая кнопка над доком; пока панель открыта, она скрыта.
+        if (!panelOpen) {
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val tap = rememberTapHaptic()
+            val buttonScale by animateFloatAsState(
+                targetValue = if (pressed) 0.9f else 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "aiButtonScale"
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = LocalBottomInset.current - 4.dp)
+                    .size(56.dp)
+                    .graphicsLayer {
+                        scaleX = buttonScale
+                        scaleY = buttonScale
+                    }
+                    .shadow(10.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null
+                    ) {
+                        tap()
+                        panelMode = if (hasKey) "chat" else "key"
+                        panelOpen = true
+                    }
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "ИИ-помощник"
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                AiEyes()
+            }
         }
     }
 }
@@ -242,7 +240,7 @@ private fun AiEyes() {
 }
 
 @Composable
-private fun AiPanelBody(
+private fun AiPanel(
     state: UiState,
     vm: DiaryViewModel,
     panelMode: String,
@@ -250,12 +248,113 @@ private fun AiPanelBody(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(top = 14.dp)
-    ) {
+    val appearance = state.appearance
+    val glass = useGlasmioGlass(appearance)
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+
+    // Смещение панели при свайпе вниз по ручке.
+    var dragY by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) { dragY = 0f }
+    val closeThresholdPx = with(density) { 110.dp.toPx() }
+    val dragState = rememberDraggableState { delta ->
+        dragY = (dragY + delta).coerceAtLeast(0f)
+    }
+    val onDragStopped: (Float) -> Unit = { velocity ->
+        if (dragY > closeThresholdPx || velocity > 900f) {
+            keyboard?.hide()
+            focus.clearFocus()
+            // dragY не сбрасываем: exit-анимация стартует с текущей позиции пальца.
+            onClose()
+        } else {
+            scope.launch {
+                animate(
+                    initialValue = dragY,
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) { value, _ -> dragY = value }
+            }
+        }
+    }
+
+    val panelShape: Shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+    val panelModifier = modifier
+        .fillMaxWidth()
+        .fillMaxHeight(0.76f)
+        .graphicsLayer { translationY = dragY }
+        .shadow(18.dp, panelShape)
+
+    val panelContent: @Composable () -> Unit = {
+        AiPanelBody(
+            state = state,
+            vm = vm,
+            panelMode = panelMode,
+            onChangeMode = onChangeMode,
+            onClose = onClose,
+            dragState = dragState,
+            onDragStopped = onDragStopped,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+
+    if (glass) {
+        GlassSurface(
+            modifier = panelModifier,
+            shape = panelShape,
+            contentAlignment = Alignment.TopStart
+        ) {
+            panelContent()
+        }
+    } else {
+        Surface(
+            modifier = panelModifier,
+            shape = panelShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 3.dp
+        ) {
+            panelContent()
+        }
+    }
+}
+
+@Composable
+private fun AiPanelBody(
+    state: UiState,
+    vm: DiaryViewModel,
+    panelMode: String,
+    onChangeMode: (String) -> Unit,
+    onClose: () -> Unit,
+    dragState: androidx.compose.foundation.gestures.DraggableState,
+    onDragStopped: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    Column(modifier = modifier) {
+        // Зона перетаскивания: потяните вниз, чтобы закрыть панель.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .draggable(
+                    state = dragState,
+                    orientation = Orientation.Vertical,
+                    onDragStopped = { velocity -> onDragStopped(velocity) }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 40.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -276,7 +375,11 @@ private fun AiPanelBody(
                 )
             }
             if (panelMode == "chat") {
-                TextButton(onClick = { onChangeMode("key") }) {
+                TextButton(onClick = {
+                    keyboard?.hide()
+                    focus.clearFocus()
+                    onChangeMode("key")
+                }) {
                     Text("Ключ")
                 }
             }
@@ -318,7 +421,8 @@ private fun AiKeyForm(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
@@ -386,6 +490,7 @@ private fun AiKeyForm(
                 color = MaterialTheme.colorScheme.error
             )
         }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -437,8 +542,8 @@ private fun AiChat(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp),
-                verticalArrangement = Arrangement.Center
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.Bottom
             ) {
                 Text(
                     text = "Спросите про домашнее задание, уроки, даты или просто пообщайтесь.",

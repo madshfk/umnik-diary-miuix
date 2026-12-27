@@ -378,7 +378,8 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
         LocalAppearance provides appearance,
         LocalBottomInset provides bottomInset
     ) {
-        if (glasmio) {
+        val useGlasmioHost = glasmio && !quickMode
+        if (useGlasmioHost) {
             GlasmioBackdropHost(
                 modifier = Modifier
                     .fillMaxSize()
@@ -405,54 +406,68 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                     .background(MaterialTheme.colorScheme.background)
                     .onSizeChanged { rootHeightPx = it.height }
             ) {
-                // Фоновый слой отдельно записывается для стеклянных карточек уроков.
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(cardBackdrop)
-                ) {
+                if (glasmio) {
+                    // Быстрый режим Glasmio: никаких шейдеров и backdrop-хостов.
                     WallpaperBackground(
                         wallpaperId = appearance.wallpaper,
                         customVersion = appearance.customWallpaperVersion,
                         modifier = Modifier.fillMaxSize()
                     )
-                }
-                // Scrollable content lives inside the backdrop layer that the glass dock refracts.
-                Box(Modifier.fillMaxSize().then(backTransform)) {
+                    Box(Modifier.fillMaxSize().then(backTransform)) {
+                        tabContent()
+                        chrome(null)
+                    }
+                } else {
+                    // Miuix: обои входят в слой dockBackdrop, иначе размытие краёв и стекло
+                    // дока сэмплируют прозрачную сцену без обоев (серый смаз).
+                    // cardBackdrop внутри записывает только обои — для стеклянных карточек уроков.
                     Box(
                         Modifier
                             .fillMaxSize()
                             .layerBackdrop(dockBackdrop)
                     ) {
-                        CompositionLocalProvider(LocalMiuixBackdrop provides cardBackdrop) {
-                            tabContent()
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .layerBackdrop(cardBackdrop)
+                        ) {
+                            WallpaperBackground(
+                                wallpaperId = appearance.wallpaper,
+                                customVersion = appearance.customWallpaperVersion,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Box(Modifier.fillMaxSize().then(backTransform)) {
+                            CompositionLocalProvider(LocalMiuixBackdrop provides cardBackdrop) {
+                                tabContent()
+                            }
                         }
                     }
-                }
 
-                // Miuix progressive blur along screen edges (fades to sharp content toward the middle).
-                if (appearance.blurBottom) {
-                    EdgeBlurStrip(
-                        backdrop = dockBackdrop,
-                        isTop = false,
-                        heightPx = bottomBlurPx,
-                        blurStrength = appearance.blurStrength,
-                        quickMode = quickMode,
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
-                }
-                if (appearance.blurTop) {
-                    EdgeBlurStrip(
-                        backdrop = dockBackdrop,
-                        isTop = true,
-                        heightPx = topBlurPx,
-                        blurStrength = appearance.blurStrength,
-                        quickMode = quickMode,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
-                }
+                    // Miuix progressive blur along screen edges (fades to sharp content toward the middle).
+                    if (appearance.blurBottom) {
+                        EdgeBlurStrip(
+                            backdrop = dockBackdrop,
+                            isTop = false,
+                            heightPx = bottomBlurPx,
+                            blurStrength = appearance.blurStrength,
+                            quickMode = quickMode,
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        )
+                    }
+                    if (appearance.blurTop) {
+                        EdgeBlurStrip(
+                            backdrop = dockBackdrop,
+                            isTop = true,
+                            heightPx = topBlurPx,
+                            blurStrength = appearance.blurStrength,
+                            quickMode = quickMode,
+                            modifier = Modifier.align(Alignment.TopCenter)
+                        )
+                    }
 
-                chrome(dockBackdrop)
+                    chrome(dockBackdrop)
+                }
             }
         }
     }

@@ -60,7 +60,8 @@ fun DiaryFilterChip(
     shape: Shape = RoundedCornerShape(14.dp)
 ) {
     val tap = rememberTapHaptic()
-    if (isGlasmioDesign(LocalAppearance.current)) {
+    val appearance = LocalAppearance.current
+    if (useGlasmioGlass(appearance)) {
         GlasmioButton(
             onClick = {
                 tap()
@@ -96,7 +97,7 @@ fun DiarySlider(
 ) {
     val tap = rememberTapHaptic()
     var lastStep by remember { mutableIntStateOf(-1) }
-    if (isGlasmioDesign(LocalAppearance.current)) {
+    if (useGlasmioGlass(LocalAppearance.current)) {
         GlasmioSlider(
             value = value,
             onValueChange = { v ->
@@ -140,8 +141,19 @@ fun DiarySwitch(
     enabled: Boolean = true
 ) {
     val tap = rememberTapHaptic()
-    if (isGlasmioDesign(LocalAppearance.current)) {
+    val appearance = LocalAppearance.current
+    if (useGlasmioGlass(appearance)) {
         GlasmioSwitch(
+            checked = checked,
+            onCheckedChange = { value ->
+                if (enabled) tap()
+                onCheckedChange(value)
+            },
+            modifier = modifier,
+            enabled = enabled
+        )
+    } else if (isGlasmioDesign(appearance)) {
+        androidx.compose.material3.Switch(
             checked = checked,
             onCheckedChange = { value ->
                 if (enabled) tap()

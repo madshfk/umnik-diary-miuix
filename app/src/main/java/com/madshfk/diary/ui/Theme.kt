@@ -104,6 +104,10 @@ val LocalMiuixBackdrop = compositionLocalOf<Backdrop?> { null }
 
 fun isGlasmioDesign(appearance: AppearanceSettings): Boolean = appearance.designMode == "glasmio"
 
+/** Тяжёлые шейдеры Glasmio отключаются в быстром режиме (без размытия). */
+fun useGlasmioGlass(appearance: AppearanceSettings): Boolean =
+    appearance.designMode == "glasmio" && !appearance.quickMode
+
 /**
  * Подбирает читаемый оттенок акцента: в тёмной теме осветляет слишком тёмный цвет,
  * в светлой — затемняет слишком светлый, сохраняя оттенок.
