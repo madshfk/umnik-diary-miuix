@@ -567,7 +567,12 @@ fun DiaryTextButton(
         cornerRadius = 12.dp,
         minWidth = 40.dp,
         minHeight = 32.dp,
-        colors = ButtonDefaults.textButtonColors(),
+        colors = ButtonDefaults.buttonColors(
+            color = Color.Transparent,
+            disabledColor = Color.Transparent,
+            contentColor = MiuixTheme.colorScheme.primary,
+            disabledContentColor = MiuixTheme.colorScheme.disabledSecondaryVariant
+        ),
         insideMargin = contentPadding,
         content = content
     )

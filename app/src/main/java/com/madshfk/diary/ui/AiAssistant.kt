@@ -415,10 +415,11 @@ private fun AiScreenBody(
             if (mode == "chat") {
                 DiaryFilterChip(
                     selected = false,
-                    onClick = { onChangeMode("key") }
-                ) {
-                    Text("Ключ", style = MiuixTheme.textStyles.footnote1)
-                }
+                    onClick = { onChangeMode("key") },
+                    label = {
+                        Text("Ключ", style = MiuixTheme.textStyles.footnote1)
+                    }
+                )
                 Spacer(Modifier.width(8.dp))
             }
             ExpressiveIconButton(
@@ -665,10 +666,11 @@ private fun AiChat(
                     ).forEach { prompt ->
                         DiaryFilterChip(
                             selected = false,
-                            onClick = { input = prompt }
-                        ) {
-                            Text(prompt, style = MiuixTheme.textStyles.footnote1)
-                        }
+                            onClick = { input = prompt },
+                            label = {
+                                Text(prompt, style = MiuixTheme.textStyles.footnote1)
+                            }
+                        )
                     }
                 }
             }
@@ -750,10 +752,11 @@ private fun AiChat(
             ) {
                 DiaryFilterChip(
                     selected = false,
-                    onClick = vm::clearAiMessages
-                ) {
-                    Text("Очистить чат", style = MiuixTheme.textStyles.footnote2)
-                }
+                    onClick = vm::clearAiMessages,
+                    label = {
+                        Text("Очистить чат", style = MiuixTheme.textStyles.footnote2)
+                    }
+                )
             }
         }
         Row(

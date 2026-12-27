@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.icons.SfIcon
@@ -100,8 +102,8 @@ fun FloatingDock(
 
     if (glasmio) {
         val topTabs = safeItems.filter { it in mainTabIds }
-        val tabs = if (topTabs.isEmpty()) listOf("diary", "marks", "profile", "settings") else topTabs
-        val actions = safeItems.filter { it !in mainTabIds }
+        val tabs: List<String> = if (topTabs.isEmpty()) listOf("diary", "marks", "profile", "settings") else topTabs
+        val actions: List<String> = safeItems.filter { it !in mainTabIds }
         val selectedTabKey = if (selectedId in tabs) selectedId else tabs.first()
         val compactProgress = remember { mutableFloatStateOf(0f) }
         val style = if (compact) GlasmioNavigationBarStyle.Horizontal else GlasmioNavigationBarStyle.Portrait
@@ -111,7 +113,7 @@ fun FloatingDock(
             GlasmioAdaptiveNavigationDefaults.PortraitLayoutSideMargin
         }
         val bottomMargin = glasmioNavigationBarBottomMargin()
-        val tabItems = tabs.map { id ->
+        val tabItems: List<GlasmioTabItem<String>> = tabs.map { id ->
             val spec = dockSpec(id)
             GlasmioTabItem(
                 key = id,
@@ -148,7 +150,7 @@ fun FloatingDock(
                 )
             } else {
                 val trailingKey = actions.first()
-                val trailingItem = GlasmioTabItem(
+                val trailingItem = GlasmioTabItem<String>(
                     key = trailingKey,
                     label = dockSpec(trailingKey).label,
                     symbol = glasmioDockIcon(trailingKey, selected = false)
