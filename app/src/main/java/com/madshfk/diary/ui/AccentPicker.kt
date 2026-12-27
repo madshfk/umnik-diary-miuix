@@ -1,5 +1,6 @@
 package com.madshfk.diary.ui
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,12 +21,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -106,8 +105,7 @@ fun AccentPickerDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp),
             shape = RoundedCornerShape(26.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 2.dp
+            color = MiuixTheme.colorScheme.surfaceContainerHigh
         ) {
             Column(
                 modifier = Modifier
@@ -117,13 +115,13 @@ fun AccentPickerDialog(
             ) {
                 Text(
                     text = "Свой акцентный цвет",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MiuixTheme.textStyles.title4,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "Выберите любой оттенок — схема приложения подстроится автоматически",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Spacer(Modifier.height(12.dp))
 
@@ -238,10 +236,10 @@ fun AccentPickerDialog(
                             .size(46.dp)
                             .clip(CircleShape)
                             .background(current)
-                            .border(2.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                            .border(2.dp, MiuixTheme.colorScheme.dividerLine, CircleShape)
                     )
                     Spacer(Modifier.width(12.dp))
-                    OutlinedTextField(
+                    TextField(
                         value = hexText,
                         onValueChange = { text ->
                             hexText = text
@@ -253,9 +251,15 @@ fun AccentPickerDialog(
                             }
                         },
                         modifier = Modifier.weight(1f),
-                        label = { Text("HEX") },
+                        cornerRadius = 14.dp,
+                        label = "HEX",
+                        useLabelAsPlaceholder = true,
                         singleLine = true,
-                        isError = parseHexColor(hexText) == null
+                        colors = if (parseHexColor(hexText) == null) {
+                            TextFieldDefaults.textFieldColors(borderColor = MiuixTheme.colorScheme.error)
+                        } else {
+                            TextFieldDefaults.textFieldColors()
+                        }
                     )
                 }
 
@@ -273,12 +277,12 @@ fun AccentPickerDialog(
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = "Предпросмотр",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MiuixTheme.textStyles.footnote2,
                             color = onColor.copy(alpha = 0.78f)
                         )
                         Text(
                             text = "Сегодня · Математика",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MiuixTheme.textStyles.subtitle,
                             fontWeight = FontWeight.SemiBold,
                             color = onColor
                         )
@@ -291,7 +295,7 @@ fun AccentPickerDialog(
                     ) {
                         Text(
                             text = "5",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MiuixTheme.textStyles.footnote1,
                             fontWeight = FontWeight.Bold,
                             color = onColor
                         )
@@ -328,13 +332,12 @@ fun AccentPickerDialog(
                     ) {
                         Text("Отмена")
                     }
-                    Button(
+                    DiaryButton(
                         onClick = {
                             onSelect(current)
                             onDismiss()
                         },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text("Применить")
                     }
@@ -353,7 +356,7 @@ private fun PickerSliderRow(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = title,
-            style = MaterialTheme.typography.bodySmall,
+            style = MiuixTheme.textStyles.footnote1,
             modifier = Modifier.width(98.dp)
         )
         DiarySlider(
@@ -364,8 +367,8 @@ private fun PickerSliderRow(
         )
         Text(
             text = "${(value * 100).toInt()}%",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
             textAlign = TextAlign.End,
             modifier = Modifier.width(42.dp)
         )
@@ -387,12 +390,12 @@ private fun ColorTonePreview(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelSmall,
+            style = MiuixTheme.textStyles.footnote2,
             color = fg.copy(alpha = 0.8f)
         )
         Text(
             text = "Aa 5",
-            style = MaterialTheme.typography.titleSmall,
+            style = MiuixTheme.textStyles.subtitle,
             fontWeight = FontWeight.Bold,
             color = fg
         )

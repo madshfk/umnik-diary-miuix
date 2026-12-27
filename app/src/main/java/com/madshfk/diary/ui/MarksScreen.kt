@@ -1,5 +1,7 @@
 package com.madshfk.diary.ui
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowBottomSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,14 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,21 +92,21 @@ fun MarksHeaderOverlay(state: UiState, vm: DiaryViewModel) {
                 when {
                     state.marksLoading -> Text(
                         text = "обновление…",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                         textAlign = TextAlign.Center
                     )
                     fetchedAt != null -> Text(
                         text = cacheUpdatedText(fetchedAt),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (state.marksOffline) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.tertiary,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = if (state.marksOffline) MiuixTheme.colorScheme.error
+                        else MiuixTheme.colorScheme.primary,
                         textAlign = TextAlign.Center
                     )
                     state.marksFromCache -> Text(
                         text = "из кэша",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.primary,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -197,8 +194,8 @@ fun MarksScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     Text(
                         text = if (state.periods.isEmpty()) "Нет данных о периоде"
                         else "Оценок за период нет",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                        style = MiuixTheme.textStyles.body2
                     )
                 }
             }
@@ -218,8 +215,8 @@ fun MarksScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         item {
                             Text(
                                 text = err,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
+                                color = MiuixTheme.colorScheme.error,
+                                style = MiuixTheme.textStyles.footnote1
                             )
                         }
                     }
@@ -308,9 +305,9 @@ private fun PeriodComparison(
                 if (totalRisks > 0) {
                     Text(
                         text = "Риски по оценкам: $totalRisks",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MiuixTheme.textStyles.footnote2,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.error
+                        color = MiuixTheme.colorScheme.error
                     )
                 }
                 Spacer(Modifier.weight(1f))
@@ -318,9 +315,9 @@ private fun PeriodComparison(
                     val positive = (avg ?: 0.0) >= (prevAvg ?: 0.0)
                     Text(
                         text = deltaText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (positive) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.error
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = if (positive) MiuixTheme.colorScheme.primary
+                        else MiuixTheme.colorScheme.error
                     )
                 }
             }
@@ -342,16 +339,16 @@ private fun SubjectMarksCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = sm.subject,
-                style = MaterialTheme.typography.titleSmall,
+                style = MiuixTheme.textStyles.subtitle,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
             if (riskCount > 0) {
                 Text(
                     text = "Риск: $riskCount",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MiuixTheme.textStyles.footnote2,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.error,
+                    color = MiuixTheme.colorScheme.error,
                     modifier = Modifier.padding(end = 6.dp)
                 )
             }
@@ -366,7 +363,7 @@ private fun SubjectMarksCard(
                     Text(
                         text = formatAverage(avg),
                         color = fg,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MiuixTheme.textStyles.button,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -388,7 +385,7 @@ private fun SubjectMarksCard(
                             mark = mark,
                             modifier = if (isRiskMark(mark)) {
                                 Modifier.background(
-                                    MaterialTheme.colorScheme.errorContainer,
+                                    MiuixTheme.colorScheme.errorContainer,
                                     RoundedCornerShape(10.dp)
                                 )
                             } else {
@@ -411,14 +408,13 @@ private fun SubjectMarksCard(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = extras.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MarkDetailSheet(
     target: MarkDetailTarget,
@@ -428,7 +424,6 @@ private fun MarkDetailSheet(
     val mark = sm.marks.getOrNull(target.index) ?: return
     val detail = sm.details.getOrNull(target.index) ?: MarkDetail(mark = mark)
     var added by remember(sm.subject, target.index) { mutableStateOf<List<String>>(emptyList()) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val baseWeights = effectiveWeights(sm.marks, sm.weights)
     val usedWeights = hasNonUnitWeights(baseWeights)
@@ -439,9 +434,9 @@ private fun MarkDetailSheet(
     val need5 = marksNeededFor(baseSum, baseWeightSum, 5.0, 4.5)
     val need4 = marksNeededFor(baseSum, baseWeightSum, 4.0, 3.5)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+    WindowBottomSheet(
+        show = true,
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
@@ -452,7 +447,7 @@ private fun MarkDetailSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = sm.subject,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MiuixTheme.textStyles.title3,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
@@ -478,20 +473,20 @@ private fun MarkDetailSheet(
                         if (index > 0) Spacer(Modifier.height(8.dp))
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                         Text(
                             text = value,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MiuixTheme.textStyles.body2
                         )
                     }
                 }
             } else {
                 Text(
                     text = "Дополнительных сведений об этой оценке сервер не передал.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
             }
 
@@ -502,21 +497,21 @@ private fun MarkDetailSheet(
             ) {
                 Text(
                     text = "Калькулятор среднего",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "Средний балл",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MiuixTheme.textStyles.body2,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
                         text = formatAverage(currentAverage),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MiuixTheme.textStyles.title4,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MiuixTheme.colorScheme.primary
                     )
                 }
                 Text(
@@ -525,14 +520,14 @@ private fun MarkDetailSheet(
                     } else {
                         "Вес оценок с сайта не передан — считаем равные веса"
                     },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "Проверить с новой оценкой:",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -546,7 +541,7 @@ private fun MarkDetailSheet(
                     }
                 }
                 if (added.isNotEmpty()) {
-                    TextButton(
+                    DiaryTextButton(
                         onClick = { added = emptyList() },
                         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
                     ) {
@@ -556,18 +551,18 @@ private fun MarkDetailSheet(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Для 5 (средний ≥ 4.5): ${neededText(need5, "5")}",
-                    style = MaterialTheme.typography.bodySmall
+                    style = MiuixTheme.textStyles.footnote1
                 )
                 Text(
                     text = "Для 4 (средний ≥ 3.5): ${neededText(need4, "4")}",
-                    style = MaterialTheme.typography.bodySmall
+                    style = MiuixTheme.textStyles.footnote1
                 )
                 if (usedWeights) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "Новые оценки считаются с весом 1.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
                 }
             }

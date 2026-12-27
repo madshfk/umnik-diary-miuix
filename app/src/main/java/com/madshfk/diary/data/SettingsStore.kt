@@ -48,9 +48,13 @@ data class AppearanceSettings(
     val designMode: String = "miuix", // "miuix" | "glasmio"
     val dockItems: String = DEFAULT_DOCK_ITEMS,
     val cardBlurEnabled: Boolean = false,
+    val aiEnabled: Boolean = true,
     val aiApiKey: String = "",
     val aiBaseUrl: String = "https://api.openai.com/v1",
-    val aiModel: String = "gpt-4o-mini"
+    val aiModel: String = "gpt-4o-mini",
+    // Нормированная позиция кнопки ИИ (0..1); -1 = не задана, встаёт над доком.
+    val aiFabX: Float = -1f,
+    val aiFabY: Float = -1f
 )
 
 class SettingsStore(context: Context) {
@@ -87,11 +91,14 @@ class SettingsStore(context: Context) {
         designMode = prefs.getString("design_mode", "miuix") ?: "miuix",
         dockItems = parseDockItems(prefs.getString("dock_items", DEFAULT_DOCK_ITEMS)).joinToString(","),
         cardBlurEnabled = prefs.getBoolean("card_blur_enabled", false),
+        aiEnabled = prefs.getBoolean("ai_enabled", true),
         aiApiKey = prefs.getString("ai_api_key", "") ?: "",
         aiBaseUrl = prefs.getString("ai_base_url", "https://api.openai.com/v1")
             ?.takeIf { it.isNotBlank() } ?: "https://api.openai.com/v1",
         aiModel = prefs.getString("ai_model", "gpt-4o-mini")
-            ?.takeIf { it.isNotBlank() } ?: "gpt-4o-mini"
+            ?.takeIf { it.isNotBlank() } ?: "gpt-4o-mini",
+        aiFabX = prefs.getFloat("ai_fab_x", -1f),
+        aiFabY = prefs.getFloat("ai_fab_y", -1f)
     )
 
     fun save(settings: AppearanceSettings) {
@@ -126,9 +133,12 @@ class SettingsStore(context: Context) {
             .putString("design_mode", if (settings.designMode == "glasmio") "glasmio" else "miuix")
             .putString("dock_items", parseDockItems(settings.dockItems).joinToString(","))
             .putBoolean("card_blur_enabled", settings.cardBlurEnabled)
+            .putBoolean("ai_enabled", settings.aiEnabled)
             .putString("ai_api_key", settings.aiApiKey)
             .putString("ai_base_url", settings.aiBaseUrl)
             .putString("ai_model", settings.aiModel)
+            .putFloat("ai_fab_x", settings.aiFabX)
+            .putFloat("ai_fab_y", settings.aiFabY)
             .apply()
     }
 }

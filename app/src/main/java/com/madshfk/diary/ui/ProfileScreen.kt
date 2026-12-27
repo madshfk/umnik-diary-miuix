@@ -1,5 +1,6 @@
 package com.madshfk.diary.ui
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -23,14 +24,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.RadioButton
+import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -92,21 +89,21 @@ fun ProfileScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             ) {
                 Text(
                     text = p?.name?.takeIf { it.isNotBlank() } ?: "Ученик",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MiuixTheme.textStyles.title4,
                     fontWeight = FontWeight.SemiBold
                 )
                 val grade = p?.grade
                 if (!grade.isNullOrBlank()) {
                     Spacer(Modifier.height(2.dp))
-                    Text("$grade класс", style = MaterialTheme.typography.bodyMedium)
+                    Text("$grade класс", style = MiuixTheme.textStyles.body2)
                 }
                 val school = p?.school
                 if (!school.isNullOrBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = school,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
                 }
             }
@@ -115,7 +112,7 @@ fun ProfileScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                 Spacer(Modifier.height(16.dp))
                 Text(
                     text = "Ученик",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(6.dp))
@@ -136,7 +133,7 @@ fun ProfileScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     text = item.name.takeIf { it.isNotBlank() } ?: "Ученик",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MiuixTheme.textStyles.body2,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 val sub = listOf(item.grade, item.school)
@@ -145,8 +142,8 @@ fun ProfileScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                                 if (sub.isNotEmpty()) {
                                     Text(
                                         text = sub,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                                     )
                                 }
                             }
@@ -219,14 +216,14 @@ fun ProfileScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             ) {
                 Text(
                     text = "Если дневник пустой",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = "Соберите диагностику и пришлите текст в чат — по нему видно, что вернул сервер.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
@@ -253,48 +250,53 @@ fun ProfileScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             Spacer(Modifier.height(16.dp))
             Text(
                 text = "Данные загружаются с one.umnik-zo.ru. Сессия хранится только на этом устройстве.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Версия ${AppInfo.VERSION}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
             Spacer(Modifier.height(LocalBottomInset.current))
         }
 
         val diag = state.diagnostics
         if (diag != null) {
-            AlertDialog(
+            WindowDialog(
+                show = true,
                 onDismissRequest = vm::clearDiagnostics,
-                title = { Text("Диагностика") },
-                text = {
+                title = "Диагностика"
+            ) {
+                Column {
                     SelectionContainer {
                         Text(
                             text = diag,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MiuixTheme.textStyles.footnote1,
                             modifier = Modifier
                                 .heightIn(max = 420.dp)
                                 .verticalScroll(rememberScrollState())
                         )
                     }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        clipboard.setText(AnnotatedString(diag))
-                        Toast.makeText(context, "Скопировано", Toast.LENGTH_SHORT).show()
-                    }) {
-                        Text("Копировать")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = vm::clearDiagnostics) {
-                        Text("Закрыть")
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        DiaryTextButton(onClick = {
+                            clipboard.setText(AnnotatedString(diag))
+                            Toast.makeText(context, "Скопировано", Toast.LENGTH_SHORT).show()
+                        }) {
+                            Text("Копировать")
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        DiaryTextButton(onClick = vm::clearDiagnostics) {
+                            Text("Закрыть")
+                        }
                     }
                 }
-            )
+            }
         }
     }
 }

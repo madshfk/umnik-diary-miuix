@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import com.madshfk.diary.data.AppearanceSettings
+import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.glasmioColorScheme
 import kotlinx.coroutines.Dispatchers
@@ -104,9 +105,9 @@ val LocalMiuixBackdrop = compositionLocalOf<Backdrop?> { null }
 
 fun isGlasmioDesign(appearance: AppearanceSettings): Boolean = appearance.designMode == "glasmio"
 
-/** Тяжёлые шейдеры Glasmio отключаются в быстром режиме (без размытия). */
+/** Glasmio всегда использует настоящий стеклянный материал и backdrop-хост библиотеки. */
 fun useGlasmioGlass(appearance: AppearanceSettings): Boolean =
-    appearance.designMode == "glasmio" && !appearance.quickMode
+    appearance.designMode == "glasmio"
 
 /**
  * Подбирает читаемый оттенок акцента: в тёмной теме осветляет слишком тёмный цвет,
@@ -258,31 +259,6 @@ fun DiaryTheme(
     val baseDensity = LocalDensity.current
     val scale = appearance.fontScale.coerceIn(0.75f, 1.5f)
     val uiScale = appearance.uiScale.coerceIn(0.75f, 1.4f)
-    if (appearance.designMode == "glasmio") {
-        val glasmioAccent = readableAccent(seed ?: Color(0xFF2F6BDE), dark)
-        val glasmioScheme = remember(glasmioAccent, dark) {
-            val base = glasmioColorScheme(dark, glasmioAccent)
-            val onAccent = if (glasmioAccent.luminance() > 0.5f) Color.Black else Color.White
-            base.copy(primary = glasmioAccent, onPrimary = onAccent, secondary = glasmioAccent, tertiary = glasmioAccent)
-        }
-        GlasmioTheme(isDark = dark, colorScheme = glasmioScheme) {
-            val colors = MaterialTheme.colorScheme
-            CompositionLocalProvider(
-                LocalContentColor provides colors.onBackground,
-                LocalDensity provides Density(
-                    density = baseDensity.density * uiScale,
-                    fontScale = baseDensity.fontScale * scale
-                ),
-                LocalCardDensity provides appearance.cardDensity,
-                LocalAppearance provides appearance,
-                LocalIsDarkTheme provides dark,
-                LocalOled provides oled
-            ) {
-                content()
-            }
-        }
-        return
-    }
     val controller = remember(seed, style, dark) {
         ThemeController(
             colorSchemeMode = ColorSchemeMode.MonetSystem,
@@ -291,6 +267,43 @@ fun DiaryTheme(
             paletteStyle = style,
             isDark = dark
         )
+    }
+    if (appearance.designMode == "glasmio") {
+        val glasmioAccent = readableAccent(seed ?: Color(0xFF2F6BDE), dark)
+        val glasmioScheme = remember(glasmioAccent, dark) {
+            val base = glasmioColorScheme(dark, glasmioAccent)
+            val onAccent = if (glasmioAccent.luminance() > 0.5f) Color.Black else Color.White
+            base.copy(primary = glasmioAccent, onPrimary = onAccent, secondary = glasmioAccent, tertiary = glasmioAccent)
+        }
+        GlasmioTheme(
+            isDark = dark,
+            colorScheme = glasmioScheme,
+            appearance = GlassAppearance(
+                liquidGlassEnabled = true,
+                reduceTransparency = false,
+                glassDiffusion = 0.5f
+            )
+        ) {
+            // Miuix-компоненты внутри Glasmio тоже получают согласованную тему,
+            // а MaterialTheme остаётся глэсмио-схемой.
+            MiuixTheme(controller = controller) {
+                val colors = MaterialTheme.colorScheme
+                CompositionLocalProvider(
+                    LocalContentColor provides colors.onBackground,
+                    LocalDensity provides Density(
+                        density = baseDensity.density * uiScale,
+                        fontScale = baseDensity.fontScale * scale
+                    ),
+                    LocalCardDensity provides appearance.cardDensity,
+                    LocalAppearance provides appearance,
+                    LocalIsDarkTheme provides dark,
+                    LocalOled provides oled
+                ) {
+                    content()
+                }
+            }
+        }
+        return
     }
     MiuixTheme(controller = controller) {
         val miuixColors = MiuixTheme.colorScheme

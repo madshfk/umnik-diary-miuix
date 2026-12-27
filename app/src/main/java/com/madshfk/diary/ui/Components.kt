@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -30,9 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.glass.GlassSurface
+import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -163,8 +164,8 @@ fun OfflineBanner(
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(start = 12.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
         colors = CardDefaults.defaultColors(
-            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.94f),
-            contentColor = MaterialTheme.colorScheme.onErrorContainer
+            color = MiuixTheme.colorScheme.errorContainer.copy(alpha = 0.94f),
+            contentColor = MiuixTheme.colorScheme.onErrorContainer
         )
     ) {
         Row(
@@ -173,9 +174,9 @@ fun OfflineBanner(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "Офлайн-режим · показаны данные из кэша",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MiuixTheme.textStyles.footnote1,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onErrorContainer
+                    color = MiuixTheme.colorScheme.onErrorContainer
                 )
                 val detail = buildList {
                     if (!message.isNullOrBlank()) {
@@ -188,8 +189,8 @@ fun OfflineBanner(
                 if (detail.isNotEmpty()) {
                     Text(
                         text = detail,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -265,9 +266,7 @@ fun ExpressiveIconButton(
 ) {
     val tap = rememberTapHaptic()
     val appearance = LocalAppearance.current
-    val glasmio = isGlasmioDesign(appearance)
-    val glass = useGlasmioGlass(appearance)
-    if (glass) {
+    if (useGlasmioGlass(appearance)) {
         GlasmioIconButton(
             onClick = {
                 tap()
@@ -279,22 +278,8 @@ fun ExpressiveIconButton(
         }
         return
     }
-    // HyperOS 4 style: soft translucent pill with a thin outline.
+    // HyperOS 4 / Miuix: soft translucent pill with a thin outline.
     val shape = CircleShape
-    if (glasmio) {
-        IconButton(
-            onClick = {
-                tap()
-                onClick()
-            },
-            modifier = modifier
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), shape),
-            content = content
-        )
-        return
-    }
     IconButton(
         onClick = {
             tap()
@@ -302,8 +287,8 @@ fun ExpressiveIconButton(
         },
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f))
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.32f), shape),
+            .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f))
+            .border(1.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.24f), shape),
         content = content
     )
 }
@@ -334,41 +319,28 @@ fun ExpressiveCard(
         )
     }
     val tap = rememberTapHaptic()
-    if (isGlasmioDesign(appearance)) {
-        // Glasmio-карточка: лёгкая полупрозрачная подложка с тонкой обводкой.
-        // Живое стекло (GlassSurface) на каждой карточке списка слишком дорого для GPU,
-        // поэтому шейдерное стекло остаётся только у дока, панелей и кнопок.
-        val gShape = RoundedCornerShape(radius)
-        val tint = if (color != Color.Unspecified) color else MaterialTheme.colorScheme.surface
-        val cardModifier = modifier.then(
-            if (border != null) Modifier.border(border, gShape) else Modifier
-        )
-        if (onClick != null) {
-            Surface(
-                onClick = {
+    if (useGlasmioGlass(appearance)) {
+        // Glasmio-карточка: настоящий стеклянный материал библиотеки (GlassSurface)
+        // с нативным размытием/рефракцией, а не полупрозрачная обводка.
+        GlassSurface(
+            modifier = modifier,
+            shape = ContinuousRoundedRectangle(radius),
+            material = NavigationGlassMaterial.RegularMedium,
+            navigationSurfaceColor = color.takeIf { it != Color.Unspecified },
+            onClick = onClick?.let { action ->
+                {
                     tap()
-                    onClick()
-                },
-                modifier = cardModifier,
-                shape = gShape,
-                color = tint.copy(alpha = 0.92f),
-                border = if (border == null) {
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                } else null
-            ) {
-                Column(modifier = Modifier.padding(padding), content = content)
-            }
-        } else {
-            Surface(
-                modifier = cardModifier,
-                shape = gShape,
-                color = tint.copy(alpha = 0.92f),
-                border = if (border == null) {
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                } else null
-            ) {
-                Column(modifier = Modifier.padding(padding), content = content)
-            }
+                    action()
+                }
+            },
+            contentAlignment = Alignment.TopStart
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(padding),
+                content = content
+            )
         }
         return
     }
@@ -471,7 +443,7 @@ fun MarkChip(mark: String, modifier: Modifier = Modifier) {
         Text(
             text = mark,
             color = fg,
-            style = MaterialTheme.typography.labelMedium,
+            style = MiuixTheme.textStyles.footnote1,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
@@ -488,8 +460,8 @@ fun ErrorBox(message: String, onRetry: () -> Unit) {
         ) {
             Text(
                 text = message,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
+                color = MiuixTheme.colorScheme.error,
+                style = MiuixTheme.textStyles.body2,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(12.dp))
@@ -504,4 +476,127 @@ fun ErrorBox(message: String, onRetry: () -> Unit) {
             }
         }
     }
+}
+
+/** Miuix-кнопка с тональной заливкой (аналог FilledTonalButton). */
+@Composable
+fun FilledTonalButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(14.dp),
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable RowScope.() -> Unit
+) {
+    val tap = rememberTapHaptic()
+    Button(
+        onClick = {
+            tap()
+            onClick()
+        },
+        modifier = modifier,
+        enabled = enabled,
+        cornerRadius = 14.dp,
+        minHeight = 44.dp,
+        colors = ButtonDefaults.buttonColors(
+            color = MiuixTheme.colorScheme.secondaryContainer,
+            contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
+            disabledColor = MiuixTheme.colorScheme.disabledSecondaryVariant,
+            disabledContentColor = MiuixTheme.colorScheme.disabledOnSecondaryVariant
+        ),
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+        interactionSource = interactionSource,
+        content = content
+    )
+}
+
+/** Miuix-кнопка с тонкой обводкой (аналог OutlinedButton). */
+@Composable
+fun OutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(14.dp),
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable RowScope.() -> Unit
+) {
+    val tap = rememberTapHaptic()
+    Button(
+        onClick = {
+            tap()
+            onClick()
+        },
+        modifier = modifier.border(
+            width = 1.dp,
+            color = MiuixTheme.colorScheme.outline.copy(alpha = 0.3f),
+            shape = RoundedCornerShape(14.dp)
+        ),
+        enabled = enabled,
+        cornerRadius = 14.dp,
+        minHeight = 44.dp,
+        colors = ButtonDefaults.buttonColors(
+            color = MiuixTheme.colorScheme.secondary,
+            contentColor = MiuixTheme.colorScheme.onSecondary,
+            disabledColor = MiuixTheme.colorScheme.disabledSecondary,
+            disabledContentColor = MiuixTheme.colorScheme.disabledOnSecondary
+        ),
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+        interactionSource = interactionSource,
+        content = content
+    )
+}
+
+/** Текстовая кнопка Miuix с content-лямбдой. */
+@Composable
+fun DiaryTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(12.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+    content: @Composable RowScope.() -> Unit
+) {
+    val tap = rememberTapHaptic()
+    Button(
+        onClick = {
+            tap()
+            onClick()
+        },
+        modifier = modifier,
+        enabled = enabled,
+        cornerRadius = 12.dp,
+        minWidth = 40.dp,
+        minHeight = 32.dp,
+        colors = ButtonDefaults.textButtonColors(),
+        insideMargin = contentPadding,
+        content = content
+    )
+}
+
+/** Основная кнопка Miuix с акцентной заливкой и content-лямбдой. */
+@Composable
+fun DiaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(14.dp),
+    interactionSource: MutableInteractionSource? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+    content: @Composable RowScope.() -> Unit
+) {
+    val tap = rememberTapHaptic()
+    Button(
+        onClick = {
+            tap()
+            onClick()
+        },
+        modifier = modifier,
+        enabled = enabled,
+        cornerRadius = 14.dp,
+        minHeight = 44.dp,
+        colors = ButtonDefaults.buttonColorsPrimary(),
+        insideMargin = contentPadding,
+        interactionSource = interactionSource,
+        content = content
+    )
 }

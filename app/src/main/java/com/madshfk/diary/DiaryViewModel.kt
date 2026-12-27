@@ -660,6 +660,15 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setCardBlurEnabled(enabled: Boolean) = updateAppearance { it.copy(cardBlurEnabled = enabled) }
 
+    fun setAiEnabled(enabled: Boolean) = updateAppearance { it.copy(aiEnabled = enabled) }
+
+    fun setAiFabPosition(x: Float, y: Float) = updateAppearance {
+        it.copy(
+            aiFabX = x.coerceIn(0f, 1f),
+            aiFabY = y.coerceIn(0f, 1f)
+        )
+    }
+
     fun setAiSettings(apiKey: String, baseUrl: String, model: String) = updateAppearance {
         it.copy(
             aiApiKey = apiKey.trim(),

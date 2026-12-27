@@ -1,5 +1,6 @@
 package com.madshfk.diary.ui
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -24,12 +25,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -150,7 +150,7 @@ fun LessonExpandedOverlay(
                 }
                 .clip(shape),
             shape = shape,
-            color = MaterialTheme.colorScheme.surface
+            color = MiuixTheme.colorScheme.surface
         ) {
             Column(
                 modifier = Modifier
@@ -167,7 +167,7 @@ fun LessonExpandedOverlay(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = MiuixTheme.colorScheme.primaryContainer
                     ) {
                         Box(
                             modifier = Modifier.size(56.dp),
@@ -177,9 +177,9 @@ fun LessonExpandedOverlay(
                                 text = lesson.number?.toString()
                                     ?: lesson.subject.trim().firstOrNull()?.uppercaseChar()?.toString()
                                     ?: "•",
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MiuixTheme.textStyles.title3,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MiuixTheme.colorScheme.onPrimaryContainer
                             )
                         }
                     }
@@ -187,7 +187,7 @@ fun LessonExpandedOverlay(
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = lesson.subject,
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MiuixTheme.textStyles.title3,
                             fontWeight = FontWeight.Bold
                         )
                         val (timeBegin, timeEnd) = effectiveLessonTime(
@@ -211,8 +211,8 @@ fun LessonExpandedOverlay(
                         if (meta.isNotEmpty()) {
                             Text(
                                 text = meta,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                             )
                         }
                     }
@@ -232,21 +232,21 @@ fun LessonExpandedOverlay(
 
                 Surface(
                     shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MiuixTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = "Домашнее задание",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MiuixTheme.textStyles.button,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = lesson.homework ?: "Не задано",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MiuixTheme.textStyles.body1,
+                            color = MiuixTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -278,13 +278,13 @@ fun LessonExpandedOverlay(
                 val noteKey = lessonNoteKey(expanded.date, lesson.number, lesson.subject)
                 val noteValue = state.notes[noteKey].orEmpty()
                 Spacer(Modifier.height(14.dp))
-                OutlinedTextField(
+                TextField(
                     value = noteValue,
                     onValueChange = { vm.setNote(noteKey, it) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Заметка к уроку") },
-                    placeholder = { Text("Например: повторить теорему, взять линейку") },
-                    shape = RoundedCornerShape(18.dp),
+                    cornerRadius = 18.dp,
+                    label = "Заметка к уроку",
+                    useLabelAsPlaceholder = true,
                     minLines = 2,
                     maxLines = 5
                 )
@@ -308,21 +308,21 @@ fun LessonExpandedOverlay(
 private fun SectionBlock(title: String, text: String, error: Boolean = false) {
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MiuixTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelMedium,
+                style = MiuixTheme.textStyles.footnote1,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                style = MiuixTheme.textStyles.body2,
+                color = if (error) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface
             )
         }
     }

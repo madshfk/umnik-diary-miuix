@@ -35,13 +35,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -251,13 +249,13 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             ) {
                 Text(
                     text = "Дизайн интерфейса",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Miuix — текущий стиль HyperOS. Glasmio — жидкое стекло в стиле iOS 27 (Android 12+). Выбор сохраняется после перезапуска.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "Miuix — стиль HyperOS. Glasmio — жидкое стекло в духе iOS 27 с настоящим размытием и стеклянными карточками (Android 12+). Выбор сохраняется после перезапуска.",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
@@ -334,8 +332,8 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "Своя палитра — выберите любой акцент",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                     modifier = Modifier.padding(start = 2.dp)
                 )
                 Spacer(Modifier.height(8.dp))
@@ -364,7 +362,7 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                             .size(18.dp)
                             .clip(CircleShape)
                             .background(preview)
-                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), CircleShape)
+                            .border(1.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.4f), CircleShape)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text("Выбрать любой цвет…")
@@ -381,13 +379,13 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             ) {
                 Text(
                     text = "Размер шрифта",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "${(appearance.fontScale * 100).roundToInt()}% от обычного",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
@@ -406,8 +404,8 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Пример текста дневника: Математика, урок 3",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -421,13 +419,13 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             ) {
                 Text(
                     text = "Размер всего интерфейса",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "Масштабирует все элементы приложения, а не только шрифт",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
@@ -446,8 +444,8 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Сейчас: x${String.format(Locale.US, "%.2f", appearance.uiScale).trimEnd('0').trimEnd('.')}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.primary
                 )
             }
         }
@@ -459,13 +457,13 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             ) {
                 Text(
                     text = "Плотность карточек",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "Меняет отступы внутри карточек, включая список оценок",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
@@ -493,14 +491,14 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = "Напоминания о ДЗ",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MiuixTheme.textStyles.subtitle,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = "В 19:00 накануне, если на завтра есть невыполненное ДЗ или контрольная",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -534,20 +532,20 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = "Сила размытия",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MiuixTheme.textStyles.subtitle,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = if (appearance.quickMode) "Отключено в быстром режиме"
-                            else "Размытие фона дока и краёв экрана",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = if (appearance.quickMode) "Отключено в быстром режиме (Miuix)"
+                            else "Размытие фона дока и краёв экрана в Miuix",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                     }
                     Text(
                         text = "${(appearance.blurStrength * 100).roundToInt()}%",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MiuixTheme.textStyles.button,
+                        color = MiuixTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -563,13 +561,13 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = "Размытие сверху",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MiuixTheme.textStyles.subtitle,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "Градиентная дымка под заголовком",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -584,13 +582,13 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = "Размытие снизу",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MiuixTheme.textStyles.subtitle,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "Градиентная дымка над доком",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -605,13 +603,13 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = "Размытие карточек уроков",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MiuixTheme.textStyles.subtitle,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Стеклянное размытие фона под карточками (в режиме Miuix)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Стеклянное размытие карточек в Miuix (в Glasmio карточки уже стеклянные)",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -632,14 +630,14 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = "Быстрый режим",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MiuixTheme.textStyles.subtitle,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Без размытия и стеклянных шейдеров (включая Glasmio) — меньше нагрузка и расход батареи",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Отключает размытие краёв и карточек в Miuix — меньше нагрузка и расход батареи. Стекло Glasmio остаётся",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -660,14 +658,14 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = "Компактный режим",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MiuixTheme.textStyles.subtitle,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = "Фокус на текущем: сверху крупная карточка текущего или следующего урока с таймером, остальные уроки — тонкими строками",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -686,13 +684,13 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             ) {
                 Text(
                     text = "Док-бар",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "До 4 иконок: разделы, поиск и заметка дня. Поиск и заметка исчезают с прежнего места, когда перенесены в док.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(
@@ -716,13 +714,13 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             ) {
                 Text(
                     text = "Обновления",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "Текущая версия ${AppInfo.VERSION}. Приложение само проверяет новые версии на GitHub и предлагает скачать APK.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(
@@ -737,16 +735,16 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = "Ошибка проверки: $err",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.error
                     )
                 }
                 state.updateInfo?.let { info ->
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = "Доступна версия ${info.version}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.primary
                     )
                 }
             }
@@ -759,13 +757,13 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             ) {
                 Text(
                     text = "Резервная копия",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "Настройки, статусы ДЗ и заметки в один файл. Вход в аккаунт не копируется",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(
@@ -801,21 +799,21 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = "Расширенные настройки",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MiuixTheme.textStyles.subtitle,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = "Тема, заголовок, высота размытия, форма карточек, док и анимации",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                             )
                         }
                         Spacer(Modifier.width(8.dp))
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
                             contentDescription = if (advancedExpanded) "Свернуть" else "Развернуть",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                             modifier = Modifier.graphicsLayer {
                                 rotationZ = if (advancedExpanded) 180f else 0f
                             }
@@ -863,8 +861,8 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
         item {
             Text(
                 text = "weer diary · версия ${AppInfo.VERSION}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                 modifier = Modifier.padding(start = 4.dp, top = 4.dp)
             )
         }
@@ -904,81 +902,103 @@ private fun AiSettingsCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp)
     ) {
-        Text(
-            text = "ИИ-помощник",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
-            text = "Работает только через ваш API-ключ (OpenAI-совместимый /chat/completions). Ключ не встроен в приложение и хранится только на этом устройстве.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            value = key,
-            onValueChange = { key = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("API-ключ") },
-            placeholder = { Text("sk-…") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            shape = RoundedCornerShape(14.dp)
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = baseUrl,
-            onValueChange = { baseUrl = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Адрес API") },
-            placeholder = { Text("https://api.openai.com/v1") },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp)
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = model,
-            onValueChange = { model = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Название модели") },
-            placeholder = { Text("gpt-4o-mini") },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp)
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Button(
-                onClick = {
-                    vm.setAiSettings(key, baseUrl, model)
-                    Toast.makeText(context, "Настройки ИИ сохранены", Toast.LENGTH_SHORT).show()
-                },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("Сохранить")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "ИИ-помощник",
+                    style = MiuixTheme.textStyles.subtitle,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Плавающая кнопка на экране. Её можно перетаскивать пальцем, позиция запоминается.",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                )
             }
-            OutlinedButton(
-                onClick = vm::clearAiMessages,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("Очистить чат")
-            }
+            Spacer(Modifier.width(12.dp))
+            HapticSwitch(
+                checked = appearance.aiEnabled,
+                onCheckedChange = vm::setAiEnabled
+            )
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = if (appearance.aiApiKey.isBlank()) {
-                "Ключ не указан — помощник не будет отвечать"
-            } else {
-                "Подключено: ${appearance.aiModel}"
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = if (appearance.aiApiKey.isBlank()) MaterialTheme.colorScheme.error
-            else MaterialTheme.colorScheme.primary
-        )
+        if (!appearance.aiEnabled) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Помощник полностью выключен: кнопка и чат не показываются, API-ключ сохранён.",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+            )
+        } else {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Работает только через ваш API-ключ (OpenAI-совместимый /chat/completions). Ключ не встроен в приложение и хранится только на этом устройстве.",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+            )
+            Spacer(Modifier.height(10.dp))
+            TextField(
+                value = key,
+                onValueChange = { key = it },
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 14.dp,
+                label = "API-ключ",
+                useLabelAsPlaceholder = true,
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation()
+            )
+            Spacer(Modifier.height(8.dp))
+            TextField(
+                value = baseUrl,
+                onValueChange = { baseUrl = it },
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 14.dp,
+                label = "Адрес API",
+                useLabelAsPlaceholder = true,
+                singleLine = true
+            )
+            Spacer(Modifier.height(8.dp))
+            TextField(
+                value = model,
+                onValueChange = { model = it },
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 14.dp,
+                label = "Название модели",
+                useLabelAsPlaceholder = true,
+                singleLine = true
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                DiaryButton(
+                    onClick = {
+                        vm.setAiSettings(key, baseUrl, model)
+                        Toast.makeText(context, "Настройки ИИ сохранены", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Сохранить")
+                }
+                OutlinedButton(
+                    onClick = vm::clearAiMessages,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Очистить чат")
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = if (appearance.aiApiKey.isBlank()) {
+                    "Ключ не указан — помощник не будет отвечать"
+                } else {
+                    "Подключено: ${appearance.aiModel}"
+                },
+                style = MiuixTheme.textStyles.footnote2,
+                color = if (appearance.aiApiKey.isBlank()) MiuixTheme.colorScheme.error
+                else MiuixTheme.colorScheme.primary
+            )
+        }
     }
 }
 
@@ -993,26 +1013,26 @@ private fun AdvancedStudyCard(
     ) {
         Text(
             text = "Учёба и отклик",
-            style = MaterialTheme.typography.titleSmall,
+            style = MiuixTheme.textStyles.subtitle,
             fontWeight = FontWeight.SemiBold
         )
         Text(
             text = "Сокращённое расписание и вибрация нажатий",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
         )
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "Сокращённые уроки",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MiuixTheme.textStyles.body2,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "Всё расписание по звонкам: 1-й 9:00–9:30, 2-й 9:40–10:10, 3-й 10:25–10:55, 4-й 11:10–11:40, 5-й 11:50–12:20, 6-й 12:30–13:00, 7-й 13:10–13:40, 8-й 13:50–14:20",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -1026,13 +1046,13 @@ private fun AdvancedStudyCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "Вибрация нажатий",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MiuixTheme.textStyles.body2,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "Кнопки, чипы, карточки, док и слайдеры",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -1066,13 +1086,13 @@ private fun AdvancedThemeCard(
     ) {
         Text(
             text = "Тема оформления",
-            style = MaterialTheme.typography.titleSmall,
+            style = MiuixTheme.textStyles.subtitle,
             fontWeight = FontWeight.SemiBold
         )
         Text(
             text = "Принудительно светлая или тёмная, либо как в системе",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
         )
         Spacer(Modifier.height(8.dp))
         FlowRow(
@@ -1104,13 +1124,13 @@ private fun AdvancedHeaderCard(
     ) {
         Text(
             text = "Заголовок экрана",
-            style = MaterialTheme.typography.titleSmall,
+            style = MiuixTheme.textStyles.subtitle,
             fontWeight = FontWeight.SemiBold
         )
         Text(
             text = "Размер и плотность подложки под заголовком",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
         )
         Spacer(Modifier.height(8.dp))
         FlowRow(
@@ -1149,13 +1169,13 @@ private fun AdvancedBlurCard(
     ) {
         Text(
             text = "Высота размытия",
-            style = MaterialTheme.typography.titleSmall,
+            style = MiuixTheme.textStyles.subtitle,
             fontWeight = FontWeight.SemiBold
         )
         Text(
             text = "В процентах от высоты экрана",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
         )
         Spacer(Modifier.height(6.dp))
         SettingSliderRow(
@@ -1188,13 +1208,13 @@ private fun AdvancedCardsCard(
     ) {
         Text(
             text = "Карточки",
-            style = MaterialTheme.typography.titleSmall,
+            style = MiuixTheme.textStyles.subtitle,
             fontWeight = FontWeight.SemiBold
         )
         Text(
             text = "Форма, отступы и прозрачность",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
         )
         Spacer(Modifier.height(6.dp))
         SettingSliderRow(
@@ -1235,7 +1255,7 @@ private fun AdvancedDockCard(
     ) {
         Text(
             text = "Док и анимации",
-            style = MaterialTheme.typography.titleSmall,
+            style = MiuixTheme.textStyles.subtitle,
             fontWeight = FontWeight.SemiBold
         )
         Spacer(Modifier.height(8.dp))
@@ -1243,13 +1263,13 @@ private fun AdvancedDockCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "Подписи в доке",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MiuixTheme.textStyles.body2,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "Показывать названия разделов под иконками",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -1263,13 +1283,13 @@ private fun AdvancedDockCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "Анимации",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MiuixTheme.textStyles.body2,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = "Переходы вкладок и появление карточек",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -1303,19 +1323,19 @@ private fun SettingSliderRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MiuixTheme.textStyles.body2,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
         }
         Text(
             text = valueText,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            style = MiuixTheme.textStyles.button,
+            color = MiuixTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold
         )
     }
@@ -1337,12 +1357,12 @@ private fun AccentLivePreview() {
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "Живой предпросмотр",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 Text(
                     text = "Пример карточки с выбранным акцентом",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -1355,31 +1375,31 @@ private fun AccentLivePreview() {
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primary
+                color = MiuixTheme.colorScheme.primary
             ) {
                 Text(
                     text = "Сегодня",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MiuixTheme.textStyles.footnote1,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = MiuixTheme.colorScheme.onPrimary,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                 )
             }
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+                color = MiuixTheme.colorScheme.primaryContainer
             ) {
                 Text(
                     text = "Акцент",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                 )
             }
             Text(
                 text = "Abc 5 4 3",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1402,8 +1422,8 @@ private fun CustomAccentDot(
             .background(color)
             .border(
                 width = if (selected) 3.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.outlineVariant,
+                color = if (selected) MiuixTheme.colorScheme.onSurface
+                else MiuixTheme.colorScheme.dividerLine,
                 shape = CircleShape
             ),
         contentAlignment = Alignment.Center
@@ -1429,9 +1449,9 @@ private fun AccentSwatch(
         listOf(info.color, info.color)
     } else {
         listOf(
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.secondary,
-            MaterialTheme.colorScheme.tertiary
+            MiuixTheme.colorScheme.primary,
+            MiuixTheme.colorScheme.secondary,
+            MiuixTheme.colorScheme.tertiaryContainer
         )
     }
     Column(
@@ -1447,8 +1467,8 @@ private fun AccentSwatch(
                 .background(Brush.sweepGradient(colors))
                 .border(
                     width = if (selected) 3.dp else 1.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant,
+                    color = if (selected) MiuixTheme.colorScheme.primary
+                    else MiuixTheme.colorScheme.dividerLine,
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center
@@ -1473,9 +1493,9 @@ private fun AccentSwatch(
         Spacer(Modifier.height(4.dp))
         Text(
             text = info.title,
-            style = MaterialTheme.typography.labelSmall,
+            style = MiuixTheme.textStyles.footnote2,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1486,9 +1506,9 @@ private fun AccentSwatch(
 private fun SectionTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MiuixTheme.textStyles.subtitle,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
         modifier = Modifier.padding(start = 2.dp)
     )
 }
@@ -1512,8 +1532,8 @@ private fun PaletteSwatch(
                 .background(Brush.sweepGradient(info.preview))
                 .border(
                     width = if (selected) 3.dp else 1.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant,
+                    color = if (selected) MiuixTheme.colorScheme.primary
+                    else MiuixTheme.colorScheme.dividerLine,
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center
@@ -1538,9 +1558,9 @@ private fun PaletteSwatch(
         Spacer(Modifier.height(4.dp))
         Text(
             text = info.title,
-            style = MaterialTheme.typography.labelSmall,
+            style = MiuixTheme.textStyles.footnote2,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1564,11 +1584,11 @@ private fun CustomWallpaperPreview(
                 .fillMaxWidth()
                 .height(58.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
+                .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
                 .border(
                     width = if (selected) 3.dp else 1.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant,
+                    color = if (selected) MiuixTheme.colorScheme.primary
+                    else MiuixTheme.colorScheme.dividerLine,
                     shape = RoundedCornerShape(16.dp)
                 ),
             contentAlignment = Alignment.Center
@@ -1583,8 +1603,8 @@ private fun CustomWallpaperPreview(
             } else {
                 Text(
                     text = "Фото",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
             }
             if (selected) {
@@ -1607,9 +1627,9 @@ private fun CustomWallpaperPreview(
         Spacer(Modifier.height(4.dp))
         Text(
             text = "Своё фото",
-            style = MaterialTheme.typography.labelSmall,
+            style = MiuixTheme.textStyles.footnote2,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1635,7 +1655,7 @@ private fun WallpaperPreview(
                 .clip(RoundedCornerShape(16.dp))
                 .then(
                     if (info.colors.isEmpty()) {
-                        Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
+                        Modifier.background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
                     } else {
                         Modifier.background(
                             Brush.linearGradient(info.colors)
@@ -1644,8 +1664,8 @@ private fun WallpaperPreview(
                 )
                 .border(
                     width = if (selected) 3.dp else 1.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant,
+                    color = if (selected) MiuixTheme.colorScheme.primary
+                    else MiuixTheme.colorScheme.dividerLine,
                     shape = RoundedCornerShape(16.dp)
                 ),
             contentAlignment = Alignment.Center
@@ -1670,9 +1690,9 @@ private fun WallpaperPreview(
         Spacer(Modifier.height(4.dp))
         Text(
             text = info.title,
-            style = MaterialTheme.typography.labelSmall,
+            style = MiuixTheme.textStyles.footnote2,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

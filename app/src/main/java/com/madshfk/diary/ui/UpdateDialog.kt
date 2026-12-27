@@ -1,5 +1,6 @@
 package com.madshfk.diary.ui
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -13,11 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -62,96 +61,89 @@ fun UpdateDialog(state: UiState, vm: DiaryViewModel) {
     val info = state.updateInfo ?: return
     if (!state.showUpdateDialog) return
     val context = LocalContext.current
-    AlertDialog(
+    WindowDialog(
+        show = true,
         onDismissRequest = vm::dismissUpdate,
-        shape = RoundedCornerShape(24.dp),
-        title = {
-            Column {
+        cornerRadius = 24.dp,
+        title = "Доступно обновление ${info.version}",
+        summary = "Установлена версия ${com.madshfk.diary.data.AppInfo.VERSION}"
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            if (info.notes.isNotBlank()) {
                 Text(
-                    text = "Доступно обновление ${info.version}",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    text = "Что нового:",
+                    style = MiuixTheme.textStyles.button,
+                    fontWeight = FontWeight.SemiBold
                 )
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Установлена версия ${com.madshfk.diary.data.AppInfo.VERSION}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = info.notes,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
             }
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                if (info.notes.isNotBlank()) {
-                    Text(
-                        text = "Что нового:",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = info.notes,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (state.updateDownloading) {
-                    Spacer(Modifier.height(12.dp))
-                    LinearProgressIndicator(
-                        progress = { state.updateProgress.coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Скачивание… ${(state.updateProgress * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                state.updateError?.let { err ->
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = "Ошибка: $err",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-                val installed = state.downloadedApkPath
-                if (installed != null && !state.updateDownloading) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = "APK скачан. Если установка не открылась сама, нажмите «Установить».",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            if (state.updateDownloading) {
+                Spacer(Modifier.height(12.dp))
+                LinearProgressIndicator(
+                    progress = { state.updateProgress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Скачивание… ${(state.updateProgress * 100).toInt()}%",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                )
             }
-        },
-        confirmButton = {
+            state.updateError?.let { err ->
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Ошибка: $err",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.error
+                )
+            }
+            val installed = state.downloadedApkPath
+            if (installed != null && !state.updateDownloading) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "APK скачан. Если установка не открылась сама, нажмите «Установить».",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             if (state.downloadedApkPath != null && !state.updateDownloading) {
-                TextButton(onClick = {
-                    val path = state.downloadedApkPath
-                    if (path != null) launchApkInstaller(context, path)
-                }) {
+                DiaryButton(
+                    onClick = {
+                        val path = state.downloadedApkPath
+                        if (path != null) launchApkInstaller(context, path)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text("Установить")
                 }
             } else {
-                TextButton(
+                DiaryButton(
                     onClick = vm::downloadAndInstallUpdate,
-                    enabled = !state.updateDownloading
+                    enabled = !state.updateDownloading,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (state.updateDownloading) "Скачивание…" else "Скачать и установить")
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = vm::dismissUpdate) {
+            Spacer(Modifier.height(6.dp))
+            DiaryTextButton(
+                onClick = vm::dismissUpdate,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text("Позже")
             }
         }
-    )
+    }
 }

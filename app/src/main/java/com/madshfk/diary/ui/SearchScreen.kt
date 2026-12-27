@@ -1,5 +1,6 @@
 package com.madshfk.diary.ui
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
@@ -26,13 +27,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -182,7 +181,7 @@ fun SearchOverlay(
                     alpha = 1f - 0.35f * p
                 }
             }
-            .background(MaterialTheme.colorScheme.background)
+            .background(MiuixTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -198,25 +197,26 @@ fun SearchOverlay(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "Поиск по дневнику",
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MiuixTheme.textStyles.title3,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "Предмет, ДЗ, заметки или дата",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
             }
         }
 
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
+        TextField(
             value = state.searchQuery,
             onValueChange = vm::setSearchQuery,
             modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 16.dp,
+            label = "Например: геометрия или 17 января",
+            useLabelAsPlaceholder = true,
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            placeholder = { Text("Например: геометрия или 17 января") },
             trailingIcon = {
                 if (state.searchQuery.isNotEmpty()) {
                     ExpressiveIconButton(
@@ -256,15 +256,15 @@ fun SearchOverlay(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Поиск… ${state.searchDone} из ${state.searchTotal.coerceAtLeast(1)} нед.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
         } else if (isDateQuery && q.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Распознана дата — показываю весь день целиком",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.primary
             )
         }
 
@@ -279,7 +279,7 @@ fun SearchOverlay(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = "Что можно найти",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MiuixTheme.textStyles.title4,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(6.dp))
@@ -287,8 +287,8 @@ fun SearchOverlay(
                             text = "«геометрия» — все ДЗ и уроки по предмету за выбранный период\n" +
                                 "«17 января» или «17.01» — весь день целиком\n" +
                                 "Также ищет по тексту ДЗ, темам, учителям и заметкам",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                     }
                 }
@@ -300,8 +300,8 @@ fun SearchOverlay(
                 ) {
                     Text(
                         text = state.searchError,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
+                        color = MiuixTheme.colorScheme.error,
+                        style = MiuixTheme.textStyles.body2
                     )
                 }
             }
@@ -312,8 +312,8 @@ fun SearchOverlay(
                 ) {
                     Text(
                         text = "Ничего не найдено",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
                 }
             }
@@ -391,30 +391,30 @@ private fun SearchDayCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = dayFullText(result.date),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.Bold
                 )
                 if (result.matchedDate) {
                     Text(
                         text = "Весь день · ${result.lessons.size} уроков",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.primary
                     )
                 }
             }
-            TextButton(
+            DiaryTextButton(
                 onClick = onShare,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) {
-                Text("Поделиться", style = MaterialTheme.typography.labelSmall)
+                Text("Поделиться", style = MiuixTheme.textStyles.footnote2)
             }
         }
         if (result.lessons.isEmpty()) {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = if (result.dayNote != null) "Уроков нет" else "Нет данных об уроках",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
         }
         result.lessons.forEach { lesson ->
@@ -429,13 +429,13 @@ private fun SearchDayCard(
             Spacer(Modifier.height(8.dp))
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                color = MiuixTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     text = "Заметка дня: ${result.dayNote}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onTertiaryContainer,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                 )
             }
@@ -459,7 +459,7 @@ private fun SearchLessonRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
                 RoundedCornerShape(14.dp)
             )
             .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -468,13 +468,13 @@ private fun SearchLessonRow(
             lesson.number?.let { number ->
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    color = MiuixTheme.colorScheme.primaryContainer
                 ) {
                     Text(
                         text = number.toString(),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MiuixTheme.textStyles.footnote1,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MiuixTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
@@ -483,15 +483,15 @@ private fun SearchLessonRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = lesson.subject,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MiuixTheme.textStyles.title4,
                     fontWeight = FontWeight.SemiBold
                 )
                 if (time.isNotBlank()) {
                     Spacer(Modifier.height(1.dp))
                     Text(
                         text = time,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
                 }
             }
@@ -505,30 +505,30 @@ private fun SearchLessonRow(
             }
             Text(
                 text = "Домашнее задание",
-                style = MaterialTheme.typography.labelSmall,
+                style = MiuixTheme.textStyles.footnote2,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
+                color = MiuixTheme.colorScheme.primary
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = hw + statusMark,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurface
             )
         }
         note?.takeIf { it.isNotBlank() }?.let {
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Заметка",
-                style = MaterialTheme.typography.labelSmall,
+                style = MiuixTheme.textStyles.footnote2,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.tertiary
+                color = MiuixTheme.colorScheme.primary
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.tertiary
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.primary
             )
         }
     }

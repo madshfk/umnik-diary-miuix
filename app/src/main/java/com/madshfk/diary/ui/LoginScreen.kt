@@ -1,5 +1,6 @@
 package com.madshfk.diary.ui
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
@@ -25,12 +26,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -125,11 +125,11 @@ fun LoginScreen(state: UiState, onCookie: (String) -> Unit, onRetry: () -> Unit)
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MiuixTheme.colorScheme.background)
             .navigationBarsPadding()
             .imePadding()
     ) {
-        Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+        Surface(color = MiuixTheme.colorScheme.surface, shadowElevation = 2.dp) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -138,15 +138,15 @@ fun LoginScreen(state: UiState, onCookie: (String) -> Unit, onRetry: () -> Unit)
             ) {
                 Text(
                     text = "Вход в дневник",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MiuixTheme.textStyles.title4,
                     fontWeight = FontWeight.SemiBold
                 )
                 state.loginMessage?.let {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.error
                     )
                 }
             }
@@ -160,8 +160,7 @@ fun LoginScreen(state: UiState, onCookie: (String) -> Unit, onRetry: () -> Unit)
             if (state.loginBusy) {
                 Surface(
                     modifier = Modifier.align(Alignment.TopCenter).padding(16.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    tonalElevation = 4.dp,
+                    shape = RoundedCornerShape(16.dp),
                     shadowElevation = 4.dp
                 ) {
                     Row(
@@ -181,9 +180,8 @@ fun LoginScreen(state: UiState, onCookie: (String) -> Unit, onRetry: () -> Unit)
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(12.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    tonalElevation = 4.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    color = MiuixTheme.colorScheme.errorContainer,
                     shadowElevation = 4.dp
                 ) {
                     Row(
@@ -193,11 +191,11 @@ fun LoginScreen(state: UiState, onCookie: (String) -> Unit, onRetry: () -> Unit)
                         Text(
                             text = err,
                             modifier = Modifier.weight(1f),
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodySmall
+                            color = MiuixTheme.colorScheme.onErrorContainer,
+                            style = MiuixTheme.textStyles.footnote1
                         )
                         Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = {
+                        DiaryTextButton(onClick = {
                             lastAttempt = null
                             onRetry()
                         }) {

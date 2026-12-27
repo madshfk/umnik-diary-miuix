@@ -1,5 +1,6 @@
 package com.madshfk.diary.ui
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,12 +37,9 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -139,8 +137,7 @@ fun DockEditorDialog(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 2.dp
+                color = MiuixTheme.colorScheme.surfaceContainerHigh
             ) {
                 Box {
                     Column(
@@ -151,19 +148,19 @@ fun DockEditorDialog(
                     ) {
                         Text(
                             text = "Док-бар",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MiuixTheme.textStyles.title4,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "Нажмите или перетащите иконку. В доке помещается до 4 иконок.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = "Предпросмотр",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                         Spacer(Modifier.height(6.dp))
                         // Зона дока: сюда перетаскивают иконки.
@@ -171,10 +168,10 @@ fun DockEditorDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(30.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .background(MiuixTheme.colorScheme.surfaceContainer)
                                 .border(
                                     1.dp,
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                    MiuixTheme.colorScheme.outline.copy(alpha = 0.25f),
                                     RoundedCornerShape(30.dp)
                                 )
                                 .onGloballyPositioned { dockBounds = it.boundsInRoot() }
@@ -219,14 +216,14 @@ fun DockEditorDialog(
                                                 .size(58.dp)
                                                 .clip(CircleShape)
                                                 .background(
-                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                                                    MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
                                                 ),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = "+",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                                style = MiuixTheme.textStyles.title4,
+                                                color = MiuixTheme.colorScheme.onSurfaceContainerVariant.copy(alpha = 0.5f)
                                             )
                                         }
                                     }
@@ -242,12 +239,11 @@ fun DockEditorDialog(
                             exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) +
                                 fadeOut()
                         ) {
-                            Button(
+                            DiaryButton(
                                 onClick = { vm.setDockItems(draft) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 12.dp),
-                                shape = RoundedCornerShape(16.dp)
+                                    .padding(top = 12.dp)
                             ) {
                                 Text("Применить")
                             }
@@ -256,8 +252,8 @@ fun DockEditorDialog(
                         Spacer(Modifier.height(14.dp))
                         Text(
                             text = "Доступные иконки",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                         Spacer(Modifier.height(6.dp))
                         FlowRow(
@@ -299,14 +295,14 @@ fun DockEditorDialog(
                         Spacer(Modifier.height(10.dp))
                         Text(
                             text = "Поиск и заметка дня исчезают с прежнего места, когда перенесены в док.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End
                         ) {
-                            TextButton(onClick = onDismiss) {
+                            DiaryTextButton(onClick = onDismiss) {
                                 Text("Готово")
                             }
                         }
@@ -325,13 +321,13 @@ fun DockEditorDialog(
                                 .shadow(8.dp, CircleShape)
                                 .size(60.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
+                                .background(MiuixTheme.colorScheme.primary),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = spec.icon,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                tint = MiuixTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(26.dp)
                             )
                         }
@@ -386,13 +382,13 @@ private fun DockCell(
                 .size(58.dp)
                 .clip(CircleShape)
                 .background(
-                    if (inDock || selected) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainer
+                    if (inDock || selected) MiuixTheme.colorScheme.primaryContainer
+                    else MiuixTheme.colorScheme.surfaceContainer
                 )
                 .border(
                     width = 1.dp,
-                    color = if (inDock) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                    color = if (inDock) MiuixTheme.colorScheme.primary.copy(alpha = 0.55f)
+                    else MiuixTheme.colorScheme.outline.copy(alpha = 0.25f),
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center
@@ -400,16 +396,16 @@ private fun DockCell(
             Icon(
                 imageVector = spec.icon,
                 contentDescription = spec.label,
-                tint = if (inDock || selected) MaterialTheme.colorScheme.onPrimaryContainer
-                else MaterialTheme.colorScheme.onSurface,
+                tint = if (inDock || selected) MiuixTheme.colorScheme.onPrimaryContainer
+                else MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier.size(25.dp)
             )
         }
         Spacer(Modifier.height(4.dp))
         Text(
             text = spec.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (inDock) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MiuixTheme.textStyles.footnote2,
+            color = if (inDock) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainerVariant,
             fontWeight = if (inDock) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             textAlign = TextAlign.Center

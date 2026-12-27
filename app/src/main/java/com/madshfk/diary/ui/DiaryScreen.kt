@@ -1,5 +1,6 @@
 package com.madshfk.diary.ui
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -53,19 +54,17 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.state.ToggleableState
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.window.WindowBottomSheet
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -218,7 +217,6 @@ fun DiaryPanelHeader(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiaryScreen(
     state: UiState,
@@ -242,7 +240,7 @@ fun DiaryScreen(
         }.sortedWith(compareBy({ it.date }, { it.number ?: Int.MAX_VALUE }))
     }
     Box(Modifier.fillMaxSize()) {
-        PullToRefreshBox(
+        PullToRefresh(
             isRefreshing = state.diaryLoading,
             onRefresh = vm::refresh,
             modifier = Modifier.fillMaxSize()
@@ -305,7 +303,6 @@ private fun DiaryControls(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OverdueSheet(
     overdue: List<LocalLesson>,
@@ -314,10 +311,9 @@ private fun OverdueSheet(
     onClose: () -> Unit,
     onOpenDate: (LocalDate) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = sheetState
+    WindowBottomSheet(
+        show = true,
+        onDismissRequest = onClose
     ) {
         Column(
             modifier = Modifier
@@ -326,15 +322,15 @@ private fun OverdueSheet(
         ) {
             Text(
                 text = "Просроченное ДЗ",
-                style = MaterialTheme.typography.titleLarge,
+                style = MiuixTheme.textStyles.title3,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = if (overdue.isEmpty()) "Просроченных заданий нет"
                 else "Не выполнено заданий: ${overdue.size}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
             Spacer(Modifier.height(10.dp))
             if (overdue.isNotEmpty()) {
@@ -359,22 +355,27 @@ private fun OverdueSheet(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
-                                    checked = status == HomeworkStatus.DONE,
-                                    onCheckedChange = { checked ->
-                                        vm.setHomeworkDone(item.date, item.number, item.subject, checked)
+                                    state = ToggleableState(status == HomeworkStatus.DONE),
+                                    onClick = {
+                                        vm.setHomeworkDone(
+                                            item.date,
+                                            item.number,
+                                            item.subject,
+                                            status != HomeworkStatus.DONE
+                                        )
                                     }
                                 )
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         text = "${shortDateText(item.date)} · ${item.subject}",
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MiuixTheme.textStyles.subtitle,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     item.homework?.let { hw ->
                                         Text(
                                             text = hw,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                                             maxLines = 3,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -382,12 +383,12 @@ private fun OverdueSheet(
                                     if (status == HomeworkStatus.DOING) {
                                         Text(
                                             text = "в работе",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.tertiary
+                                            style = MiuixTheme.textStyles.footnote2,
+                                            color = MiuixTheme.colorScheme.primary
                                         )
                                     }
                                 }
-                                TextButton(
+                                DiaryTextButton(
                                     onClick = {
                                         vm.toggleHomeworkDoing(item.date, item.number, item.subject)
                                     },
@@ -395,7 +396,7 @@ private fun OverdueSheet(
                                 ) {
                                     Text(
                                         text = if (status == HomeworkStatus.DOING) "✓" else "В работе",
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MiuixTheme.textStyles.footnote2
                                     )
                                 }
                             }
@@ -475,7 +476,7 @@ private fun WeekHeader(
             ) {
                 Text(
                     text = weekRangeText(week),
-                    style = if (dense) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                    style = if (dense) MiuixTheme.textStyles.subtitle else MiuixTheme.textStyles.title4,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
@@ -483,17 +484,17 @@ private fun WeekHeader(
                 if (week == todayMonday && state.selectedDate == today) {
                     Text(
                         text = "Сегодня",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
                 } else {
-                    TextButton(
+                    DiaryTextButton(
                         onClick = vm::goToday,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.height(if (dense) 20.dp else 24.dp)
                     ) {
-                        Text("Сегодня", style = MaterialTheme.typography.labelSmall)
+                        Text("Сегодня", style = MiuixTheme.textStyles.footnote2)
                     }
                 }
             }
@@ -554,7 +555,7 @@ private fun SwipeableDateStrip(state: UiState, vm: DiaryViewModel, dense: Boolea
     var pressed by remember { mutableStateOf(false) }
     var dragging by remember { mutableStateOf(false) }
     var hoveredIndex by remember { mutableStateOf(selectedIndex) }
-    val primary = MaterialTheme.colorScheme.primary
+    val primary = MiuixTheme.colorScheme.primary
     val activeIndex = if (pressed) hoveredIndex else selectedIndex
 
     // The pill follows the selected day and springs to the pressed day,
@@ -672,17 +673,17 @@ private fun DayChip(
     dense: Boolean = false
 ) {
     val fg by animateColorAsState(
-        targetValue = if (active) MaterialTheme.colorScheme.onPrimary
-        else MaterialTheme.colorScheme.onSurface,
+        targetValue = if (active) MiuixTheme.colorScheme.onPrimary
+        else MiuixTheme.colorScheme.onSurface,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "dayFg"
     )
     val weekdayColor by animateColorAsState(
         targetValue = when {
-            active -> MaterialTheme.colorScheme.onPrimary
+            active -> MiuixTheme.colorScheme.onPrimary
             date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY ->
-                MaterialTheme.colorScheme.error
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                MiuixTheme.colorScheme.error
+            else -> MiuixTheme.colorScheme.onSurfaceContainerVariant
         },
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "dayWeekdayFg"
@@ -693,7 +694,7 @@ private fun DayChip(
             .padding(horizontal = 2.dp, vertical = if (dense) 1.dp else 5.dp)
             .then(
                 if (isToday && !active) {
-                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
+                    Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, shape)
                 } else {
                     Modifier
                 }
@@ -708,12 +709,12 @@ private fun DayChip(
     ) {
         Text(
             text = shortWeekday(date.dayOfWeek),
-            style = MaterialTheme.typography.labelSmall,
+            style = MiuixTheme.textStyles.footnote2,
             color = weekdayColor
         )
         Text(
             text = date.dayOfMonth.toString(),
-            style = if (dense) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+            style = if (dense) MiuixTheme.textStyles.subtitle else MiuixTheme.textStyles.title4,
             fontWeight = if (active || isToday) FontWeight.Bold else FontWeight.Normal,
             color = fg
         )
@@ -751,13 +752,13 @@ private fun CompactDayChip(
     onClick: () -> Unit
 ) {
     val bg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        targetValue = if (selected) MiuixTheme.colorScheme.primary else Color.Transparent,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "compactDayBg"
     )
     val fg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
-        else MaterialTheme.colorScheme.onSurface,
+        targetValue = if (selected) MiuixTheme.colorScheme.onPrimary
+        else MiuixTheme.colorScheme.onSurface,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "compactDayFg"
     )
@@ -771,7 +772,7 @@ private fun CompactDayChip(
             .background(bg)
             .then(
                 if (isToday && !selected) {
-                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
+                    Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, shape)
                 } else {
                     Modifier
                 }
@@ -781,16 +782,16 @@ private fun CompactDayChip(
     ) {
         Text(
             text = shortWeekday(date.dayOfWeek),
-            style = MaterialTheme.typography.labelSmall,
+            style = MiuixTheme.textStyles.footnote2,
             color = when {
                 selected -> fg
-                weekend -> MaterialTheme.colorScheme.error
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                weekend -> MiuixTheme.colorScheme.error
+                else -> MiuixTheme.colorScheme.onSurfaceContainerVariant
             }
         )
         Text(
             text = date.dayOfMonth.toString(),
-            style = MaterialTheme.typography.titleMedium,
+            style = MiuixTheme.textStyles.title4,
             fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Normal,
             color = fg
         )
@@ -822,27 +823,27 @@ private fun ParticipantRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = subtitle.ifEmpty { "Дневник" },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             when {
                 state.diaryLoading -> Text(
                     text = "обновление…",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
                 fetchedAt != null -> Text(
                     text = cacheUpdatedText(fetchedAt),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (state.diaryOffline) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.tertiary
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = if (state.diaryOffline) MiuixTheme.colorScheme.error
+                    else MiuixTheme.colorScheme.primary
                 )
                 state.diary?.fromCache == true -> Text(
                     text = "из кэша",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.tertiary
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.primary
                 )
             }
         }
@@ -1153,8 +1154,8 @@ private fun DaySchedulePage(
                         item {
                             Text(
                                 text = err,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
+                                color = MiuixTheme.colorScheme.error,
+                                style = MiuixTheme.textStyles.footnote1
                             )
                         }
                     }
@@ -1358,7 +1359,7 @@ private fun DayNowBanner(
 
     ExpressiveCard(
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
+        color = MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
         contentPadding = PaddingValues(12.dp)
     ) {
         if (current != null) {
@@ -1366,14 +1367,14 @@ private fun DayNowBanner(
             val secs = Duration.between(now, end).seconds
             Text(
                 text = "Сейчас идёт: ${current.number?.let { "$it. " }.orEmpty()}${current.subject}",
-                style = MaterialTheme.typography.titleSmall,
+                style = MiuixTheme.textStyles.subtitle,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                color = MiuixTheme.colorScheme.onPrimaryContainer
             )
             Text(
                 text = "До конца урока осталось ${minutesSeconds(secs)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onPrimaryContainer
             )
         } else if (upcoming != null) {
             val (lesson, w) = upcoming
@@ -1381,14 +1382,14 @@ private fun DayNowBanner(
             val startText = "%02d:%02d".format(w.first.hour, w.first.minute)
             Text(
                 text = "Перемена · до ${lesson.subject} ($startText)",
-                style = MaterialTheme.typography.titleSmall,
+                style = MiuixTheme.textStyles.subtitle,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                color = MiuixTheme.colorScheme.onPrimaryContainer
             )
             Text(
                 text = "Осталось ${minutesSeconds(secs)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onPrimaryContainer
             )
         }
     }
@@ -1450,7 +1451,7 @@ private fun CompactFocusCard(
     ExpressiveCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = { onClick(badgeBounds) },
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f),
+        color = MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.92f),
         contentPadding = PaddingValues(16.dp),
         glassBlur = true
     ) {
@@ -1461,16 +1462,16 @@ private fun CompactFocusCard(
                     "next" -> "СЛЕДУЮЩИЙ УРОК"
                     else -> "УРОК ДНЯ"
                 },
-                style = MaterialTheme.typography.labelSmall,
+                style = MiuixTheme.textStyles.footnote2,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f)
             )
             if (begin != null && end != null) {
                 Text(
                     text = "${timeBegin?.take(5)}–${timeEnd?.take(5)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                 )
             }
         }
@@ -1479,16 +1480,16 @@ private fun CompactFocusCard(
             Surface(
                 modifier = Modifier.onGloballyPositioned { badgeBounds = it.boundsInRoot() },
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.primary
+                color = MiuixTheme.colorScheme.primary
             ) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Text(
                         text = lesson.number?.toString()
                             ?: lesson.subject.trim().firstOrNull()?.uppercaseChar()?.toString()
                             ?: "•",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MiuixTheme.textStyles.title3,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
+                        color = MiuixTheme.colorScheme.onPrimary
                     )
                 }
             }
@@ -1496,9 +1497,9 @@ private fun CompactFocusCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = lesson.subject,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MiuixTheme.textStyles.title3,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = MiuixTheme.colorScheme.onPrimaryContainer,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1509,8 +1510,8 @@ private fun CompactFocusCard(
                 if (sub.isNotEmpty()) {
                     Text(
                         text = sub,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1525,15 +1526,15 @@ private fun CompactFocusCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "До конца урока",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = minutesSeconds(remaining),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MiuixTheme.textStyles.title4,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MiuixTheme.colorScheme.onPrimaryContainer
                 )
             }
             Spacer(Modifier.height(6.dp))
@@ -1541,10 +1542,12 @@ private fun CompactFocusCard(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
                     .clip(RoundedCornerShape(4.dp)),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
+                colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                    foregroundColor = MiuixTheme.colorScheme.primary,
+                    backgroundColor = MiuixTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
+                ),
+                height = 8.dp
             )
         } else if (mode == "next" && begin != null) {
             val remaining = Duration.between(now, begin).seconds.coerceAtLeast(0L)
@@ -1552,15 +1555,15 @@ private fun CompactFocusCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "До начала урока",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = minutesSeconds(remaining),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MiuixTheme.textStyles.title4,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MiuixTheme.colorScheme.onPrimaryContainer
                 )
             }
         }
@@ -1568,11 +1571,11 @@ private fun CompactFocusCard(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = "ДЗ: $hw",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MiuixTheme.textStyles.body2,
                 color = if (hwStatus == HomeworkStatus.DONE) {
-                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                    MiuixTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
                 } else {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MiuixTheme.colorScheme.onPrimaryContainer
                 },
                 textDecoration = if (hwStatus == HomeworkStatus.DONE) TextDecoration.LineThrough else null,
                 maxLines = 3,
@@ -1613,24 +1616,24 @@ private fun CompactLessonRow(
                     .size(30.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(
-                        if (isCurrent) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.primaryContainer
+                        if (isCurrent) MiuixTheme.colorScheme.primary
+                        else MiuixTheme.colorScheme.primaryContainer
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = lesson.number?.toString() ?: "•",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MiuixTheme.textStyles.footnote1,
                     fontWeight = FontWeight.Bold,
-                    color = if (isCurrent) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onPrimaryContainer
+                    color = if (isCurrent) MiuixTheme.colorScheme.onPrimary
+                    else MiuixTheme.colorScheme.onPrimaryContainer
                 )
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = lesson.subject,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MiuixTheme.textStyles.body2,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1639,8 +1642,8 @@ private fun CompactLessonRow(
                 if (hw != null) {
                     Text(
                         text = "ДЗ: $hw",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textDecoration = if (isDone) TextDecoration.LineThrough else null
@@ -1651,8 +1654,8 @@ private fun CompactLessonRow(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = t,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
             }
             if (lesson.marks.isNotEmpty()) {
@@ -1672,14 +1675,14 @@ private fun DayNoteButton(
 ) {
     val active = expanded || hasNote
     val bg by animateColorAsState(
-        targetValue = if (active) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f),
+        targetValue = if (active) MiuixTheme.colorScheme.primaryContainer
+        else MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f),
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "dayNoteButtonBg"
     )
     val fg by animateColorAsState(
-        targetValue = if (active) MaterialTheme.colorScheme.onPrimaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (active) MiuixTheme.colorScheme.onPrimaryContainer
+        else MiuixTheme.colorScheme.onSurfaceContainerVariant,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "dayNoteButtonFg"
     )
@@ -1691,7 +1694,7 @@ private fun DayNoteButton(
             .size(40.dp)
             .clip(shape)
             .background(bg)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f), shape)
+            .border(1.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.28f), shape)
             .semantics {
                 role = Role.Button
                 contentDescription = if (expanded) "Свернуть заметку дня" else "Заметка дня"
@@ -1727,7 +1730,7 @@ private fun DayNoteCard(
         ) {
             Text(
                 text = "Заметка дня",
-                style = MaterialTheme.typography.titleSmall,
+                style = MiuixTheme.textStyles.subtitle,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
@@ -1745,18 +1748,19 @@ private fun DayNoteCard(
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                     modifier = Modifier.size(20.dp)
                 )
             }
         }
         Spacer(Modifier.height(4.dp))
-        OutlinedTextField(
+        TextField(
             value = value,
             onValueChange = { vm.setNote(key, it) },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Например: что взять в школу или напоминание") },
-            shape = RoundedCornerShape(12.dp),
+            cornerRadius = 12.dp,
+            label = "Например: что взять в школу или напоминание",
+            useLabelAsPlaceholder = true,
             minLines = 1,
             maxLines = 4
         )
@@ -1767,7 +1771,7 @@ private fun DayNoteCard(
 private fun FilterEmptyCard() {
     ExpressiveCard(
         modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        color = MiuixTheme.colorScheme.surface.copy(alpha = 0.72f),
         contentPadding = PaddingValues(22.dp)
     ) {
         Column(
@@ -1776,16 +1780,16 @@ private fun FilterEmptyCard() {
         ) {
             Text(
                 text = "Невыполненных заданий нет",
-                style = MaterialTheme.typography.titleMedium,
+                style = MiuixTheme.textStyles.title4,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Все домашние задания на этот день отмечены выполненными",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                 textAlign = TextAlign.Center
             )
         }
@@ -1796,7 +1800,7 @@ private fun FilterEmptyCard() {
 private fun LoadingDayCard(date: LocalDate) {
     ExpressiveCard(
         modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        color = MiuixTheme.colorScheme.surface.copy(alpha = 0.72f),
         contentPadding = PaddingValues(22.dp)
     ) {
         Column(
@@ -1805,15 +1809,15 @@ private fun LoadingDayCard(date: LocalDate) {
         ) {
             Text(
                 text = "Загрузка…",
-                style = MaterialTheme.typography.titleMedium,
+                style = MiuixTheme.textStyles.title4,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = dayFullText(date),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
         }
     }
@@ -1826,7 +1830,7 @@ private fun EmptyDayCard(state: UiState, selectedDate: LocalDate) {
     val weekCount = state.diary?.days?.values?.sumOf { it.size } ?: 0
     ExpressiveCard(
         modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        color = MiuixTheme.colorScheme.surface.copy(alpha = 0.72f),
         contentPadding = PaddingValues(22.dp)
     ) {
         Column(
@@ -1835,30 +1839,30 @@ private fun EmptyDayCard(state: UiState, selectedDate: LocalDate) {
         ) {
             Text(
                 text = if (weekend) "Выходной" else "Уроков нет",
-                style = MaterialTheme.typography.titleLarge,
+                style = MiuixTheme.textStyles.title3,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = dayFullText(selectedDate),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
             if (!weekend && weekCount > 0) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "В другие дни этой недели загружено уроков: $weekCount",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                     textAlign = TextAlign.Center
                 )
             } else if (!weekend && state.diary != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "Сервер не вернул уроков на эту неделю",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                     textAlign = TextAlign.Center
                 )
             }
@@ -1891,7 +1895,7 @@ private fun LessonCard(
         onClick = { onClick(badgeBounds) },
         contentPadding = PaddingValues(12.dp),
         border = if (isCurrent) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            BorderStroke(2.dp, MiuixTheme.colorScheme.primary)
         } else {
             null
         },
@@ -1905,18 +1909,18 @@ private fun LessonCard(
                 Surface(
                     modifier = Modifier.onGloballyPositioned { badgeBounds = it.boundsInRoot() },
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isCurrent) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.primaryContainer
+                    color = if (isCurrent) MiuixTheme.colorScheme.primary
+                    else MiuixTheme.colorScheme.primaryContainer
                 ) {
                     Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = lesson.number?.toString()
                                 ?: lesson.subject.trim().firstOrNull()?.uppercaseChar()?.toString()
                                 ?: "•",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MiuixTheme.textStyles.title4,
                             fontWeight = FontWeight.Bold,
-                            color = if (isCurrent) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onPrimaryContainer
+                            color = if (isCurrent) MiuixTheme.colorScheme.onPrimary
+                            else MiuixTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
@@ -1924,15 +1928,15 @@ private fun LessonCard(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
                 }
                 timeEnd?.take(5)?.let {
                     Text(
                         text = it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
                 }
             }
@@ -1941,7 +1945,7 @@ private fun LessonCard(
                 Row(verticalAlignment = Alignment.Top) {
                     Text(
                         text = lesson.subject,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MiuixTheme.textStyles.subtitle,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
@@ -1949,13 +1953,13 @@ private fun LessonCard(
                         Spacer(Modifier.width(4.dp))
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primary
+                            color = MiuixTheme.colorScheme.primary
                         ) {
                             Text(
                                 text = "Сейчас",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MiuixTheme.textStyles.footnote2,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                color = MiuixTheme.colorScheme.onPrimary,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -1971,18 +1975,18 @@ private fun LessonCard(
                 if (!teacher.isNullOrBlank()) {
                     Text(
                         text = teacher,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
                 }
                 lesson.topic?.let {
                     Spacer(Modifier.height(4.dp))
-                    Text("Тема: $it", style = MaterialTheme.typography.bodySmall)
+                    Text("Тема: $it", style = MiuixTheme.textStyles.footnote1)
                 }
                 lesson.homework?.let { hw ->
                     Spacer(Modifier.height(6.dp))
                     Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f),
+                        color = MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Column(
@@ -1993,30 +1997,30 @@ private fun LessonCard(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = "Домашнее задание",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MiuixTheme.textStyles.footnote2,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    color = MiuixTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.weight(1f)
                                 )
                                 when {
                                     isDone -> Text(
                                         text = "выполнено",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.primary
                                     )
                                     isDoing -> Text(
                                         text = "в работе",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.tertiary
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.primary
                                     )
                                 }
                             }
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = hw,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (isDone) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.62f)
-                                else MaterialTheme.colorScheme.onSecondaryContainer,
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = if (isDone) MiuixTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.62f)
+                                else MiuixTheme.colorScheme.onSecondaryContainer,
                                 textDecoration = if (isDone) TextDecoration.LineThrough else null
                             )
                             Row(
@@ -2024,30 +2028,29 @@ private fun LessonCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
-                                    checked = isDone,
-                                    onCheckedChange = { checked ->
-                                        vm.setHomeworkDone(date, lesson, checked)
-                                    },
-                                    modifier = Modifier.size(30.dp)
+                                    state = ToggleableState(isDone),
+                                    onClick = {
+                                        vm.setHomeworkDone(date, lesson, !isDone)
+                                    }
                                 )
                                 Spacer(Modifier.width(2.dp))
                                 Text(
                                     text = "Сделано",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.bouncyClickable(pressedScale = 0.94f) {
                                         vm.setHomeworkDone(date, lesson, !isDone)
                                     }
                                 )
                                 Spacer(Modifier.weight(1f))
-                                TextButton(
+                                DiaryTextButton(
                                     onClick = { vm.toggleHomeworkDoing(date, lesson) },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                     modifier = Modifier.height(28.dp)
                                 ) {
                                     Text(
                                         text = if (isDoing) "В работе ✓" else "В работе",
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MiuixTheme.textStyles.footnote2
                                     )
                                 }
                             }
@@ -2063,16 +2066,16 @@ private fun LessonCard(
                     }
                     Text(
                         text = "$prefix $prev",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
                 }
                 if (lesson.absences.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "Пропуск: ${lesson.absences.joinToString(", ")}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.error
                     )
                 }
             }

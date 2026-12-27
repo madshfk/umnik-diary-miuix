@@ -1,5 +1,6 @@
 package com.madshfk.diary.ui
 
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedContent
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -188,7 +188,7 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
         searchAnchor = anchor
         vm.openSearch()
     }
-    val headerScrim = MaterialTheme.colorScheme.surface.copy(
+    val headerScrim = MiuixTheme.colorScheme.surface.copy(
         alpha = appearance.headerScrim.coerceIn(0f, 1f)
     )
     val dockItems = parseDockItems(appearance.dockItems)
@@ -323,7 +323,7 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                         .size(width = 40.dp, height = 4.dp)
                         .clip(CircleShape)
                         .background(
-                            MaterialTheme.colorScheme.onSurface.copy(
+                            MiuixTheme.colorScheme.onSurface.copy(
                                 alpha = 0.42f * panelHiddenFraction
                             )
                         )
@@ -378,12 +378,12 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
         LocalAppearance provides appearance,
         LocalBottomInset provides bottomInset
     ) {
-        val useGlasmioHost = glasmio && !quickMode
+        val useGlasmioHost = glasmio
         if (useGlasmioHost) {
             GlasmioBackdropHost(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(MiuixTheme.colorScheme.background)
                     .onSizeChanged { rootHeightPx = it.height },
                 sampledContent = { _ ->
                     WallpaperBackground(
@@ -403,11 +403,11 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(MiuixTheme.colorScheme.background)
                     .onSizeChanged { rootHeightPx = it.height }
             ) {
                 if (glasmio) {
-                    // Быстрый режим Glasmio: никаких шейдеров и backdrop-хостов.
+                    // Сюда больше не попадаем: Glasmio всегда идёт через GlasmioBackdropHost.
                     WallpaperBackground(
                         wallpaperId = appearance.wallpaper,
                         customVersion = appearance.customWallpaperVersion,

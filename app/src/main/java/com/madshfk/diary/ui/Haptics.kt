@@ -5,9 +5,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Slider
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,8 +20,24 @@ import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioSlider
 import io.github.neoruaa.glasmio.ui.GlasmioSwitch
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SliderDefaults
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Короткая вибрация нажатия с силой 0..1 (амплитуда 1..255). */
+/**
+ * Короткая вибрация нажатия с силой 0..1.
+ *
+ * Раньше длительность была 6..30 мс с амплитудой до 255, и на части моторов такой
+ * импульс просто не ощущался (особенно при силе 50% = 15 мс / 127). Теперь:
+ *  - длительность 16..42 мс и амплитуда 150..255 при поддержке амплитуды;
+ *  - если мотор не поддерживает амплитуду — системная амплитуда по умолчанию
+ *    (createOneShot с ненулевой амплитудой на таких устройствах мог игнорироваться);
+ *  - обязательная проверка hasVibrator().
+ */
 fun performTapHaptic(context: Context, enabled: Boolean, strength: Float) {
     if (!enabled || strength <= 0f) return
     val s = strength.coerceIn(0f, 1f)
@@ -34,11 +48,15 @@ fun performTapHaptic(context: Context, enabled: Boolean, strength: Float) {
         } else {
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
-        if (vibrator != null && vibrator.hasVibrator()) {
-            val amp = (s * 255f).toInt().coerceIn(1, 255)
-            val duration = (6f + 18f * s).toLong().coerceIn(4L, 30L)
-            vibrator.vibrate(VibrationEffect.createOneShot(duration, amp))
+        if (vibrator == null || !vibrator.hasVibrator()) return
+        val duration = (16f + 26f * s).toLong().coerceIn(12L, 48L)
+        val effect = if (vibrator.hasAmplitudeControl()) {
+            val amplitude = (150f + 105f * s).toInt().coerceIn(1, 255)
+            VibrationEffect.createOneShot(duration, amplitude)
+        } else {
+            VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE)
         }
+        vibrator.vibrate(effect)
     }
 }
 
@@ -57,7 +75,7 @@ fun DiaryFilterChip(
     onClick: () -> Unit,
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(14.dp)
+    shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
 ) {
     val tap = rememberTapHaptic()
     val appearance = LocalAppearance.current
@@ -75,16 +93,23 @@ fun DiaryFilterChip(
         }
         return
     }
-    FilterChip(
-        selected = selected,
+    Button(
         onClick = {
             tap()
             onClick()
         },
-        label = label,
         modifier = modifier,
-        shape = shape
-    )
+        cornerRadius = 14.dp,
+        minWidth = 48.dp,
+        minHeight = 34.dp,
+        colors = ButtonDefaults.buttonColors(
+            color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondary,
+            contentColor = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondary
+        ),
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
+    ) {
+        label()
+    }
 }
 
 @Composable
@@ -128,7 +153,8 @@ fun DiarySlider(
         },
         modifier = modifier,
         enabled = enabled,
-        valueRange = valueRange
+        valueRange = valueRange,
+        hapticEffect = SliderDefaults.SliderHapticEffect.None
     )
 }
 
@@ -152,35 +178,25 @@ fun DiarySwitch(
             modifier = modifier,
             enabled = enabled
         )
-    } else if (isGlasmioDesign(appearance)) {
-        androidx.compose.material3.Switch(
-            checked = checked,
-            onCheckedChange = { value ->
-                if (enabled) tap()
-                onCheckedChange(value)
-            },
-            modifier = modifier,
-            enabled = enabled
-        )
-    } else {
-        top.yukonga.miuix.kmp.basic.Switch(
-            checked = checked,
-            onCheckedChange = { value ->
-                if (enabled) tap()
-                onCheckedChange(value)
-            },
-            modifier = modifier,
-            enabled = enabled,
-            colors = top.yukonga.miuix.kmp.basic.SwitchDefaults.switchColors(
-                checkedThumbColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onPrimary,
-                uncheckedThumbColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurface,
-                checkedTrackColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary,
-                uncheckedTrackColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceContainerVariant.copy(alpha = 0.32f),
-                disabledCheckedThumbColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.disabledOnPrimary,
-                disabledUncheckedThumbColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.disabledOnSecondary,
-                disabledCheckedTrackColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.disabledPrimary,
-                disabledUncheckedTrackColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.disabledSecondary
-            )
-        )
+        return
     }
+    Switch(
+        checked = checked,
+        onCheckedChange = { value ->
+            if (enabled) tap()
+            onCheckedChange(value)
+        },
+        modifier = modifier,
+        enabled = enabled,
+        colors = SwitchDefaults.switchColors(
+            checkedThumbColor = MiuixTheme.colorScheme.onPrimary,
+            uncheckedThumbColor = MiuixTheme.colorScheme.onSurface,
+            checkedTrackColor = MiuixTheme.colorScheme.primary,
+            uncheckedTrackColor = MiuixTheme.colorScheme.onSurfaceContainerVariant.copy(alpha = 0.32f),
+            disabledCheckedThumbColor = MiuixTheme.colorScheme.disabledOnPrimary,
+            disabledUncheckedThumbColor = MiuixTheme.colorScheme.disabledOnSecondary,
+            disabledCheckedTrackColor = MiuixTheme.colorScheme.disabledPrimary,
+            disabledUncheckedTrackColor = MiuixTheme.colorScheme.disabledSecondary
+        )
+    )
 }
