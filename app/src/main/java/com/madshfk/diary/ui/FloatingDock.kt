@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -105,7 +106,7 @@ fun FloatingDock(
         val tabs: List<String> = if (topTabs.isEmpty()) listOf("diary", "marks", "profile", "settings") else topTabs
         val actions: List<String> = safeItems.filter { it !in mainTabIds }
         val selectedTabKey = if (selectedId in tabs) selectedId else tabs.first()
-        val compactProgress = remember { mutableFloatStateOf(0f) }
+        val compactProgress: State<Float> = remember { mutableFloatStateOf(0f) }
         val style = if (compact) GlasmioNavigationBarStyle.Horizontal else GlasmioNavigationBarStyle.Portrait
         val sideMargin = if (compact) {
             GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin
@@ -129,14 +130,14 @@ fun FloatingDock(
             contentAlignment = Alignment.BottomCenter
         ) {
             if (actions.isEmpty()) {
-                GlasmioNavigationBar(
+                GlasmioNavigationBar<String>(
                     items = tabItems,
                     selectedKey = selectedTabKey,
-                    onSelected = { key ->
+                    onSelected = { key: String ->
                         tap()
                         handle(key)
                     },
-                    onReselect = { _ -> tap() },
+                    onReselect = { _: String -> tap() },
                     onExpand = {},
                     compactProgress = compactProgress,
                     compactSize = CompactBottomControlSize,
@@ -155,15 +156,15 @@ fun FloatingDock(
                     label = dockSpec(trailingKey).label,
                     symbol = glasmioDockIcon(trailingKey, selected = false)
                 )
-                GlasmioNavigationBarWithTrailingItem(
+                GlasmioNavigationBarWithTrailingItem<String>(
                     items = tabItems,
                     trailingItem = trailingItem,
                     selectedKey = selectedTabKey,
-                    onSelected = { key ->
+                    onSelected = { key: String ->
                         tap()
                         handle(key)
                     },
-                    onReselect = { _ -> tap() },
+                    onReselect = { _: String -> tap() },
                     onExpand = {},
                     compactProgress = compactProgress,
                     style = style,
