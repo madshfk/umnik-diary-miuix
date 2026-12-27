@@ -1,6 +1,8 @@
 package com.madshfk.diary
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -8,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.webkit.CookieManager
 import android.widget.Toast
+import androidx.compose.ui.geometry.Rect
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.madshfk.diary.data.ApiException
@@ -39,6 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -46,18 +51,37 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 data class SearchDayResult(
     val date: LocalDate,
     val lessons: List<Lesson>,
     val dayNote: String? = null,
     val matchedDate: Boolean = false
+)
+
+data class UpdateInfo(
+    val version: String,
+    val notes: String,
+    val apkUrl: String,
+    val pageUrl: String
+)
+
+data class AiMessage(
+    val role: String,
+    val content: String
 )
 
 data class UiState(
@@ -101,7 +125,22 @@ data class UiState(
     val searchDone: Int = 0,
     val searchTotal: Int = 0,
     val searchError: String? = null,
-    val searchResults: List<SearchDayResult> = emptyList()
+    val searchResults: List<SearchDayResult> = emptyList(),
+    // 1.3.0: обновления
+    val updateInfo: UpdateInfo? = null,
+    val showUpdateDialog: Boolean = false,
+    val updateChecking: Boolean = false,
+    val updateDownloading: Boolean = false,
+    val updateProgress: Float = 0f,
+    val updateError: String? = null,
+    val downloadedApkPath: String? = null,
+    // 1.3.0: ИИ-помощник
+    val aiMessages: List<AiMessage> = emptyList(),
+    val aiBusy: Boolean = false,
+    val aiError: String? = null,
+    // 1.3.0: открытие заметки дня из дока
+    val noteRequestId: Int = 0,
+    val noteRequestAnchor: Rect? = null
 ) {
     val currentParticipant: Participant?
         get() = participants.firstOrNull { it.guid == selectedGuid }
@@ -141,6 +180,11 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             loadDiary()
         } else {
             _state.value = UiState(appearance = appearance)
+        }
+        // Тихая проверка обновлений при запуске.
+        viewModelScope.launch {
+            delay(1800)
+            checkForUpdate(silent = true)
         }
     }
 
@@ -594,7 +638,339 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     fun setHeaderSize(id: String) = updateAppearance { it.copy(headerSize = id) }
 
     fun setHeaderScrim(value: Float) = updateAppearance {
-        it.copy(headerScrim = value.coerceIn(0.2f, 1f))
+        it.copy(headerScrim = value.coerceIn(0f, 1f))
+    }
+
+    // ---- 1.3.0: оформление, док, размытие карточек, ИИ ----
+
+    fun setDesignMode(mode: String) = updateAppearance {
+        it.copy(designMode = if (mode == "glasmio") "glasmio" else "miuix")
+    }
+
+    fun setDockItems(items: List<String>) {
+        val cleaned = LinkedHashSet<String>()
+        items.forEach { id ->
+            if (id in com.madshfk.diary.data.dockItemIds && cleaned.size < 4) cleaned.add(id)
+        }
+        val value = if (cleaned.isEmpty()) com.madshfk.diary.data.DEFAULT_DOCK_ITEMS
+        else cleaned.joinToString(",")
+        updateAppearance { it.copy(dockItems = value) }
+    }
+
+    fun setCardBlurEnabled(enabled: Boolean) = updateAppearance { it.copy(cardBlurEnabled = enabled) }
+
+    fun setAiSettings(apiKey: String, baseUrl: String, model: String) = updateAppearance {
+        it.copy(
+            aiApiKey = apiKey.trim(),
+            aiBaseUrl = baseUrl.trim().ifBlank { "https://api.openai.com/v1" },
+            aiModel = model.trim().ifBlank { "gpt-4o-mini" }
+        )
+    }
+
+    fun clearAiMessages() {
+        _state.update { it.copy(aiMessages = emptyList(), aiError = null) }
+    }
+
+    private fun normalizeAiUrl(base: String): String {
+        var url = base.trim().trimEnd('/')
+        if (url.isEmpty()) url = "https://api.openai.com/v1"
+        if (url.endsWith("/chat/completions")) return url
+        return if (url.endsWith("/v1")) "$url/chat/completions" else "$url/v1/chat/completions"
+    }
+
+    private fun aiContext(): String {
+        val s = _state.value
+        val today = LocalDate.now()
+        val sb = StringBuilder()
+        val p = s.currentParticipant
+        sb.appendLine("Сегодня: $today (${shortDayName(today)}), время ${LocalTime.now().format(clockFormatter)}.")
+        if (p != null) sb.appendLine("Ученик: ${p.name}, класс ${p.grade}.")
+        val lessons = s.diary?.days?.get(today)?.takeIf { s.diary?.days?.containsKey(today) == true }
+        if (!lessons.isNullOrEmpty()) {
+            sb.appendLine("Уроки сегодня:")
+            lessons.forEach { l ->
+                val hw = l.homework?.takeIf { it.isNotBlank() }?.let { " ДЗ: $it" } ?: ""
+                val mark = l.marks.takeIf { it.isNotEmpty() }?.let { " Оценки: ${it.joinToString(",")}" } ?: ""
+                sb.appendLine("- ${l.number ?: ""} ${l.subject} (${l.timeBegin ?: ""}-${l.timeEnd ?: ""})$hw$mark")
+            }
+        } else {
+            sb.appendLine("Уроков на сегодня в кэше нет.")
+        }
+        val note = s.notes[dayNoteKey(today)]
+        if (!note.isNullOrBlank()) sb.appendLine("Заметка дня: $note")
+        val overdue = s.storedLessons.filter { item ->
+            val hw = item.homework
+            hw != null && hw.isNotBlank() && item.date.isBefore(today) &&
+                (s.homeworkStatuses[homeworkKey(s.selectedGuid, item.date, item.number, item.subject)]
+                    ?: HomeworkStatus.TODO) != HomeworkStatus.DONE
+        }.take(8)
+        if (overdue.isNotEmpty()) {
+            sb.appendLine("Невыполненные задания на прошлые даты:")
+            overdue.forEach { sb.appendLine("- ${it.date} ${it.subject}: ${it.homework}") }
+        }
+        return sb.toString()
+    }
+
+    private fun shortDayName(date: LocalDate): String = when (date.dayOfWeek) {
+        java.time.DayOfWeek.MONDAY -> "понедельник"
+        java.time.DayOfWeek.TUESDAY -> "вторник"
+        java.time.DayOfWeek.WEDNESDAY -> "среда"
+        java.time.DayOfWeek.THURSDAY -> "четверг"
+        java.time.DayOfWeek.FRIDAY -> "пятница"
+        java.time.DayOfWeek.SATURDAY -> "суббота"
+        java.time.DayOfWeek.SUNDAY -> "воскресенье"
+    }
+
+    fun sendAiMessage(raw: String) {
+        val text = raw.trim()
+        if (text.isEmpty() || _state.value.aiBusy) return
+        val settings = _state.value.appearance
+        val key = settings.aiApiKey.trim()
+        if (key.isEmpty()) {
+            _state.update { it.copy(aiError = "Сначала укажите API-ключ") }
+            return
+        }
+        val userMsg = AiMessage("user", text)
+        _state.update {
+            it.copy(
+                aiMessages = it.aiMessages + userMsg,
+                aiBusy = true,
+                aiError = null
+            )
+        }
+        val history = _state.value.aiMessages
+        val url = normalizeAiUrl(settings.aiBaseUrl)
+        val model = settings.aiModel.trim().ifBlank { "gpt-4o-mini" }
+        viewModelScope.launch {
+            try {
+                val answer = withContext(Dispatchers.IO) {
+                    val system = "Ты — ИИ-помощник внутри Android-дневника ученика «weer diary». " +
+                        "Помогай с домашними заданиями, объясняй темы простыми словами, помогай найти даты и уроки " +
+                        "в дневнике, отвечай на вопросы о приложении и просто общайся. Отвечай кратко и по-русски.\n\n" +
+                        "Данные дневника (только для справки):\n" + aiContext()
+                    val messages = JSONArray()
+                    messages.put(JSONObject().put("role", "system").put("content", system))
+                    history.forEach { m ->
+                        messages.put(JSONObject().put("role", m.role).put("content", m.content))
+                    }
+                    val body = JSONObject()
+                        .put("model", model)
+                        .put("messages", messages)
+                        .put("temperature", 0.5)
+                        .toString()
+                    val client = OkHttpClient.Builder()
+                        .connectTimeout(25, TimeUnit.SECONDS)
+                        .readTimeout(90, TimeUnit.SECONDS)
+                        .writeTimeout(30, TimeUnit.SECONDS)
+                        .build()
+                    val request = Request.Builder()
+                        .url(url)
+                        .header("Authorization", "Bearer $key")
+                        .header("Accept", "application/json")
+                        .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                        .build()
+                    client.newCall(request).execute().use { response ->
+                        val rawBody = response.body?.string().orEmpty()
+                        if (!response.isSuccessful) {
+                            val detail = runCatching {
+                                JSONObject(rawBody).optJSONObject("error")?.optString("message")
+                            }.getOrNull()
+                            throw IllegalStateException(
+                                "Ошибка API ${response.code}" + (detail?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
+                            )
+                        }
+                        val json = JSONObject(rawBody)
+                        val choices = json.optJSONArray("choices")
+                        val content = choices?.optJSONObject(0)
+                            ?.optJSONObject("message")?.optString("content")
+                            ?.takeIf { it.isNotBlank() }
+                        content ?: throw IllegalStateException("Пустой ответ модели")
+                    }
+                }
+                _state.update {
+                    it.copy(
+                        aiMessages = it.aiMessages + AiMessage("assistant", answer.trim()),
+                        aiBusy = false,
+                        aiError = null
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        aiBusy = false,
+                        aiError = e.message ?: "Не удалось получить ответ"
+                    )
+                }
+            }
+        }
+    }
+
+    fun requestDayNote(anchor: Rect? = null) {
+        _state.update {
+            it.copy(noteRequestId = it.noteRequestId + 1, noteRequestAnchor = anchor)
+        }
+    }
+
+    fun openTodayNote() {
+        goToday()
+        selectTab(0)
+        requestDayNote()
+    }
+
+    // ---- 1.3.0: автообновление ----
+
+    fun checkForUpdate(silent: Boolean = false) {
+        if (_state.value.updateChecking) return
+        _state.update { it.copy(updateChecking = true, updateError = null) }
+        viewModelScope.launch {
+            try {
+                val info = withContext(Dispatchers.IO) {
+                    val client = OkHttpClient.Builder()
+                        .connectTimeout(15, TimeUnit.SECONDS)
+                        .readTimeout(25, TimeUnit.SECONDS)
+                        .build()
+                    val request = Request.Builder()
+                        .url("https://api.github.com/repos/madshfk/umnik-diary-miuix/releases/latest")
+                        .header("Accept", "application/vnd.github+json")
+                        .header("User-Agent", "weer-diary")
+                        .build()
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) throw IllegalStateException("GitHub API ${response.code}")
+                        val json = JSONObject(response.body?.string().orEmpty())
+                        val tag = json.optString("tag_name").trim().removePrefix("v")
+                        val notes = json.optString("body").trim()
+                        val pageUrl = json.optString("html_url")
+                        var apkUrl = ""
+                        val assets = json.optJSONArray("assets")
+                        if (assets != null) {
+                            for (i in 0 until assets.length()) {
+                                val a = assets.optJSONObject(i) ?: continue
+                                val name = a.optString("name")
+                                if (name == "umnik-diary-miuix.apk" || (apkUrl.isEmpty() && name.endsWith(".apk"))) {
+                                    apkUrl = a.optString("browser_download_url")
+                                }
+                            }
+                        }
+                        UpdateInfo(tag, notes, apkUrl, pageUrl)
+                    }
+                }
+                val newer = compareVersions(info.version, AppInfo.VERSION) > 0 && info.apkUrl.isNotBlank()
+                _state.update {
+                    it.copy(
+                        updateChecking = false,
+                        updateInfo = if (newer) info else it.updateInfo,
+                        showUpdateDialog = if (newer) true else it.showUpdateDialog
+                    )
+                }
+                if (!newer && !silent) {
+                    Toast.makeText(
+                        getApplication(),
+                        "У вас последняя версия ${AppInfo.VERSION}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(updateChecking = false, updateError = e.message) }
+                if (!silent) {
+                    Toast.makeText(
+                        getApplication(),
+                        "Не удалось проверить обновления: ${e.message ?: "ошибка сети"}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun compareVersions(a: String, b: String): Int {
+        val pa = a.split('.').map { it.toIntOrNull() ?: 0 }
+        val pb = b.split('.').map { it.toIntOrNull() ?: 0 }
+        val n = maxOf(pa.size, pb.size)
+        for (i in 0 until n) {
+            val d = (pa.getOrElse(i) { 0 }).compareTo(pb.getOrElse(i) { 0 })
+            if (d != 0) return d
+        }
+        return 0
+    }
+
+    fun downloadAndInstallUpdate() {
+        val info = _state.value.updateInfo ?: return
+        if (_state.value.updateDownloading) return
+        val apkUrl = info.apkUrl.ifBlank { info.pageUrl }
+        _state.update {
+            it.copy(
+                updateDownloading = true,
+                updateProgress = 0f,
+                updateError = null
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val path = withContext(Dispatchers.IO) {
+                    val app = getApplication<Application>()
+                    val dir = File(app.cacheDir, "update").apply { mkdirs() }
+                    val out = File(dir, "umnik-diary-miuix-${info.version}.apk")
+                    val client = OkHttpClient.Builder()
+                        .connectTimeout(20, TimeUnit.SECONDS)
+                        .readTimeout(120, TimeUnit.SECONDS)
+                        .build()
+                    val request = Request.Builder().url(apkUrl).build()
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+                        val body = response.body ?: throw IllegalStateException("Пустой ответ")
+                        val total = body.contentLength()
+                        body.byteStream().use { input ->
+                            FileOutputStream(out).use { fos ->
+                                val buf = ByteArray(64 * 1024)
+                                var done = 0L
+                                while (true) {
+                                    val read = input.read(buf)
+                                    if (read <= 0) break
+                                    fos.write(buf, 0, read)
+                                    done += read
+                                    if (total > 0) {
+                                        val progress = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                        _state.update { it.copy(updateProgress = progress) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (!out.exists() || out.length() < 1000L) throw IllegalStateException("Файл не скачался")
+                    out.absolutePath
+                }
+                _state.update {
+                    it.copy(
+                        updateDownloading = false,
+                        updateProgress = 1f,
+                        downloadedApkPath = path
+                    )
+                }
+                launchApkInstaller(getApplication(), path)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        updateDownloading = false,
+                        updateError = e.message ?: "Не удалось скачать обновление"
+                    )
+                }
+            }
+        }
+    }
+
+    fun installDownloadedUpdate() {
+        val path = _state.value.downloadedApkPath ?: return
+        launchApkInstaller(getApplication(), path)
+    }
+
+    fun dismissUpdate() {
+        _state.update { it.copy(showUpdateDialog = false) }
     }
 
     fun setBlurTopHeight(value: Float) = updateAppearance {
@@ -636,7 +1012,8 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             uiScale = 1f,
             shortenedLessons = false,
             hapticsEnabled = true,
-            hapticStrength = 0.5f
+            hapticStrength = 0.5f,
+            cardBlurEnabled = false
         )
     }
 

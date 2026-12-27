@@ -1,6 +1,7 @@
 package com.madshfk.diary.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -35,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,6 +61,7 @@ import com.madshfk.diary.data.dayNoteKey
 import com.madshfk.diary.data.effectiveLessonTime
 import com.madshfk.diary.data.homeworkKey
 import com.madshfk.diary.data.lessonNoteKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
@@ -147,7 +150,20 @@ fun SearchOverlay(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    BackHandler { vm.closeSearch() }
+    var backProgress by remember { mutableFloatStateOf(0f) }
+    var backEdgeLeft by remember { mutableStateOf(true) }
+    PredictiveBackHandler(enabled = true) { events ->
+        try {
+            events.collect { event ->
+                backProgress = event.progress.coerceIn(0f, 1f)
+                backEdgeLeft = event.swipeEdge == BackEventCompat.EDGE_LEFT
+            }
+            backProgress = 0f
+            vm.closeSearch()
+        } catch (_: CancellationException) {
+            backProgress = 0f
+        }
+    }
     LaunchedEffect(state.searchQuery, state.searchRange) {
         delay(320)
         vm.runSearch()
@@ -156,6 +172,16 @@ fun SearchOverlay(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer {
+                val p = backProgress.coerceIn(0f, 1f)
+                if (p > 0.001f) {
+                    val scale = 1f - 0.045f * p
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = (if (backEdgeLeft) 1f else -1f) * p * 36.dp.toPx()
+                    alpha = 1f - 0.35f * p
+                }
+            }
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()

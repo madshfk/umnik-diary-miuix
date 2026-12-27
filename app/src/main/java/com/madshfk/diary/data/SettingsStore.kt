@@ -2,6 +2,18 @@ package com.madshfk.diary.data
 
 import android.content.Context
 
+/** Идентификаторы иконок, которые можно добавлять в док (максимум 4). */
+val dockItemIds = listOf("diary", "marks", "profile", "settings", "search", "notes")
+const val DEFAULT_DOCK_ITEMS = "diary,marks,profile,settings"
+
+fun parseDockItems(raw: String?): List<String> {
+    val result = LinkedHashSet<String>()
+    raw.orEmpty().split(',').map { it.trim() }.forEach { id ->
+        if (id in dockItemIds && result.size < 4) result.add(id)
+    }
+    return if (result.isEmpty()) DEFAULT_DOCK_ITEMS.split(',') else result.toList()
+}
+
 data class AppearanceSettings(
     val palette: String = "dynamic",
     val wallpaper: String = "default",
@@ -31,7 +43,14 @@ data class AppearanceSettings(
     val uiScale: Float = 1f,
     val shortenedLessons: Boolean = false,
     val hapticsEnabled: Boolean = true,
-    val hapticStrength: Float = 0.5f
+    val hapticStrength: Float = 0.5f,
+    // 1.3.0
+    val designMode: String = "miuix", // "miuix" | "glasmio"
+    val dockItems: String = DEFAULT_DOCK_ITEMS,
+    val cardBlurEnabled: Boolean = false,
+    val aiApiKey: String = "",
+    val aiBaseUrl: String = "https://api.openai.com/v1",
+    val aiModel: String = "gpt-4o-mini"
 )
 
 class SettingsStore(context: Context) {
@@ -53,7 +72,7 @@ class SettingsStore(context: Context) {
         customWallpaperVersion = prefs.getLong("custom_wallpaper_version", 0L),
         themeMode = prefs.getString("theme_mode", "system") ?: "system",
         headerSize = prefs.getString("header_size", "normal") ?: "normal",
-        headerScrim = prefs.getFloat("header_scrim", 0.82f).coerceIn(0.2f, 1f),
+        headerScrim = prefs.getFloat("header_scrim", 0.82f).coerceIn(0f, 1f),
         blurTopHeight = prefs.getFloat("blur_top_height", 16f).coerceIn(0f, 40f),
         blurBottomHeight = prefs.getFloat("blur_bottom_height", 10f).coerceIn(4f, 40f),
         cardCorner = prefs.getFloat("card_corner", 22f).coerceIn(8f, 36f),
@@ -64,7 +83,15 @@ class SettingsStore(context: Context) {
         uiScale = prefs.getFloat("ui_scale", 1f).coerceIn(0.75f, 1.4f),
         shortenedLessons = prefs.getBoolean("shortened_lessons", false),
         hapticsEnabled = prefs.getBoolean("haptics_enabled", true),
-        hapticStrength = prefs.getFloat("haptic_strength", 0.5f).coerceIn(0f, 1f)
+        hapticStrength = prefs.getFloat("haptic_strength", 0.5f).coerceIn(0f, 1f),
+        designMode = prefs.getString("design_mode", "miuix") ?: "miuix",
+        dockItems = parseDockItems(prefs.getString("dock_items", DEFAULT_DOCK_ITEMS)).joinToString(","),
+        cardBlurEnabled = prefs.getBoolean("card_blur_enabled", false),
+        aiApiKey = prefs.getString("ai_api_key", "") ?: "",
+        aiBaseUrl = prefs.getString("ai_base_url", "https://api.openai.com/v1")
+            ?.takeIf { it.isNotBlank() } ?: "https://api.openai.com/v1",
+        aiModel = prefs.getString("ai_model", "gpt-4o-mini")
+            ?.takeIf { it.isNotBlank() } ?: "gpt-4o-mini"
     )
 
     fun save(settings: AppearanceSettings) {
@@ -84,7 +111,7 @@ class SettingsStore(context: Context) {
             .putLong("custom_wallpaper_version", settings.customWallpaperVersion)
             .putString("theme_mode", settings.themeMode)
             .putString("header_size", settings.headerSize)
-            .putFloat("header_scrim", settings.headerScrim.coerceIn(0.2f, 1f))
+            .putFloat("header_scrim", settings.headerScrim.coerceIn(0f, 1f))
             .putFloat("blur_top_height", settings.blurTopHeight.coerceIn(0f, 40f))
             .putFloat("blur_bottom_height", settings.blurBottomHeight.coerceIn(4f, 40f))
             .putFloat("card_corner", settings.cardCorner.coerceIn(8f, 36f))
@@ -96,6 +123,12 @@ class SettingsStore(context: Context) {
             .putBoolean("shortened_lessons", settings.shortenedLessons)
             .putBoolean("haptics_enabled", settings.hapticsEnabled)
             .putFloat("haptic_strength", settings.hapticStrength.coerceIn(0f, 1f))
+            .putString("design_mode", if (settings.designMode == "glasmio") "glasmio" else "miuix")
+            .putString("dock_items", parseDockItems(settings.dockItems).joinToString(","))
+            .putBoolean("card_blur_enabled", settings.cardBlurEnabled)
+            .putString("ai_api_key", settings.aiApiKey)
+            .putString("ai_base_url", settings.aiBaseUrl)
+            .putString("ai_model", settings.aiModel)
             .apply()
     }
 }

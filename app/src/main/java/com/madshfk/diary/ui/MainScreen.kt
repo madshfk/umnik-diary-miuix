@@ -1,6 +1,7 @@
 package com.madshfk.diary.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -14,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,22 +53,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.madshfk.diary.DiaryViewModel
 import com.madshfk.diary.UiState
+import com.madshfk.diary.data.parseDockItems
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
 @Composable
 fun MainScreen(state: UiState, vm: DiaryViewModel) {
     var expanded by remember { mutableStateOf<ExpandedLesson?>(null) }
-    BackHandler(enabled = state.tab != 0 && expanded == null && !state.searchOpen) { vm.selectTab(0) }
     LaunchedEffect(state.tab) { expanded = null }
     LaunchedEffect(state.searchOpen) { if (state.searchOpen) expanded = null }
 
-    // Miuix LayerBackdrop: the content below is captured once and sampled by the glass dock
-    // and by the edge blur strips.
-    val backdrop = rememberLayerBackdrop()
     val appearance = state.appearance
+    val glasmio = isGlasmioDesign(appearance)
     val quickMode = appearance.quickMode
+    // Miuix LayerBackdrop: the content below is captured once and sampled by the glass dock
+    // and by the edge blur strips. A separate backdrop records only the wallpaper/background
+    // so glass lesson cards never sample themselves.
+    val cardBackdrop = rememberLayerBackdrop()
+    val dockBackdrop = rememberLayerBackdrop()
     var onlyUnfinished by rememberSaveable { mutableStateOf(false) }
     var headerHeightPx by remember { mutableIntStateOf(0) }
     var diaryTitleHeightPx by remember { mutableIntStateOf(0) }
@@ -81,6 +89,46 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
     val statusBarPx = WindowInsets.statusBars.getTop(density).coerceAtLeast(0)
     val hideThresholdPx = with(density) { 48.dp.toPx() }
     val scope = rememberCoroutineScope()
+
+    // 1.3.0: AOSP-style predictive back animation (returning to the diary tab).
+    var backProgress by remember { mutableFloatStateOf(0f) }
+    var backEdgeLeft by remember { mutableStateOf(true) }
+    val canPredictiveBack = state.tab != 0 && expanded == null && !state.searchOpen
+    PredictiveBackHandler(enabled = canPredictiveBack) { progress ->
+        try {
+            progress.collect { event ->
+                backProgress = event.progress.coerceIn(0f, 1f)
+                backEdgeLeft = event.swipeEdge == BackEventCompat.EDGE_LEFT
+            }
+            vm.selectTab(0)
+        } catch (_: CancellationException) {
+            // Жест отменён — просто возвращаем масштаб.
+        } finally {
+            try {
+                animate(
+                    initialValue = backProgress,
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) { value, _ -> backProgress = value }
+            } catch (_: CancellationException) {
+                backProgress = 0f
+            }
+        }
+    }
+    val backTransform = Modifier.graphicsLayer {
+        val p = backProgress.coerceIn(0f, 1f)
+        if (p > 0.001f) {
+            val scale = 1f - 0.07f * p
+            scaleX = scale
+            scaleY = scale
+            translationX = (if (backEdgeLeft) 1f else -1f) * p * 28.dp.toPx()
+            shape = RoundedCornerShape(26.dp * p)
+            clip = true
+        }
+    }
 
     fun settleDiaryPanel(target: Float) {
         if (diaryPanelSettling) return
@@ -132,224 +180,280 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
     val topBlurPx = with(density) { topBlurDp.roundToPx() }
     // Контент прокручивается выше дока и нижней blur-полосы, чтобы ничего не перекрывалось.
     val bottomInset = if (isLandscape) {
-        maxOf(bottomBlurDp, 62.dp) + 10.dp
+        maxOf(bottomBlurDp, 62.dp) + 14.dp
     } else {
-        maxOf(bottomBlurDp, 92.dp) + 20.dp
+        maxOf(bottomBlurDp, 92.dp) + 22.dp
     }
     val openSearch: (Rect) -> Unit = { anchor ->
         searchAnchor = anchor
         vm.openSearch()
     }
     val headerScrim = MaterialTheme.colorScheme.surface.copy(
-        alpha = appearance.headerScrim.coerceIn(0.2f, 1f)
+        alpha = appearance.headerScrim.coerceIn(0f, 1f)
     )
+    val dockItems = parseDockItems(appearance.dockItems)
 
-    CompositionLocalProvider(
-        LocalAppearance provides appearance,
-        LocalBottomInset provides bottomInset
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .onSizeChanged { rootHeightPx = it.height }
-        ) {
-            // Scrollable content lives inside the backdrop layer that the glass dock refracts.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(backdrop)
-            ) {
-                WallpaperBackground(
-                    wallpaperId = appearance.wallpaper,
-                    customVersion = appearance.customWallpaperVersion,
-                    modifier = Modifier.fillMaxSize()
-                )
-                AnimatedContent(
-                    targetState = state.tab,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        if (!appearance.animations) {
-                            fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                        } else if (targetState > initialState) {
-                            (slideInHorizontally(animationSpec = tween(300)) { it / 6 } +
-                                fadeIn(animationSpec = tween(240))) togetherWith
-                                (slideOutHorizontally(animationSpec = tween(300)) { -it / 6 } +
-                                    fadeOut(animationSpec = tween(180)))
-                        } else {
-                            (slideInHorizontally(animationSpec = tween(300)) { -it / 6 } +
-                                fadeIn(animationSpec = tween(240))) togetherWith
-                                (slideOutHorizontally(animationSpec = tween(300)) { it / 6 } +
-                                    fadeOut(animationSpec = tween(180)))
-                        }
-                    },
-                    label = "tabContent"
-                ) { tab ->
-                    when (tab) {
-                        0 -> DiaryScreen(
-                            state = state,
-                            vm = vm,
-                            topInset = topInset,
-                            onlyUnfinished = onlyUnfinished,
-                            onToggleUnfinished = { onlyUnfinished = !onlyUnfinished },
-                            onLessonClick = { date, lesson, anchor ->
-                                expanded = ExpandedLesson(lesson, anchor, date)
-                            },
-                            onOpenSearch = openSearch
-                        )
-                        1 -> MarksScreen(state, vm, topInset = topInset)
-                        2 -> ProfileScreen(state, vm, topInset = topInset)
-                        else -> SettingsScreen(state, vm, topInset = topInset)
-                    }
+    // Общий контент вкладок (без шапки и дока).
+    val tabContent: @Composable () -> Unit = {
+        AnimatedContent(
+            targetState = state.tab,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                if (!appearance.animations) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else if (targetState > initialState) {
+                    (slideInHorizontally(animationSpec = tween(300)) { it / 6 } +
+                        fadeIn(animationSpec = tween(240))) togetherWith
+                        (slideOutHorizontally(animationSpec = tween(300)) { -it / 6 } +
+                            fadeOut(animationSpec = tween(180)))
+                } else {
+                    (slideInHorizontally(animationSpec = tween(300)) { -it / 6 } +
+                        fadeIn(animationSpec = tween(240))) togetherWith
+                        (slideOutHorizontally(animationSpec = tween(300)) { it / 6 } +
+                            fadeOut(animationSpec = tween(180)))
                 }
-            }
-
-            // Miuix progressive blur along screen edges (fades to sharp content toward the middle).
-            if (appearance.blurBottom) {
-                EdgeBlurStrip(
-                    backdrop = backdrop,
-                    isTop = false,
-                    heightPx = bottomBlurPx,
-                    blurStrength = appearance.blurStrength,
-                    quickMode = quickMode,
-                    modifier = Modifier.align(Alignment.BottomCenter)
+            },
+            label = "tabContent"
+        ) { tab ->
+            when (tab) {
+                0 -> DiaryScreen(
+                    state = state,
+                    vm = vm,
+                    topInset = topInset,
+                    onlyUnfinished = onlyUnfinished,
+                    onToggleUnfinished = { onlyUnfinished = !onlyUnfinished },
+                    onLessonClick = { date, lesson, anchor ->
+                        expanded = ExpandedLesson(lesson, anchor, date)
+                    },
+                    onOpenSearch = openSearch
                 )
+                1 -> MarksScreen(state, vm, topInset = topInset)
+                2 -> ProfileScreen(state, vm, topInset = topInset)
+                else -> SettingsScreen(state, vm, topInset = topInset)
             }
-            if (appearance.blurTop) {
-                EdgeBlurStrip(
-                    backdrop = backdrop,
-                    isTop = true,
-                    heightPx = topBlurPx,
-                    blurStrength = appearance.blurStrength,
-                    quickMode = quickMode,
-                    modifier = Modifier.align(Alignment.TopCenter)
-                )
-            }
+        }
+    }
 
-            // Crisp headers drawn above the top blur strip with a dense scrim so
-            // scrolling content never bleeds through the header text.
-            // On the diary tab the week title stays fixed while the date strip,
-            // pupil row and filter chips can be swiped up under it.
-            if (state.tab == 0) {
-                Column(
+    // Шапки, док, ИИ-помощник, оверлеи и диалог обновления.
+    val chrome: @Composable BoxScope.(Backdrop?) -> Unit = { dockBackdropArg ->
+        // Crisp headers drawn above the top blur strip with a dense scrim so
+        // scrolling content never bleeds through the header text.
+        if (state.tab == 0) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+            ) {
+                Box(
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
                         .fillMaxWidth()
+                        .background(headerScrim)
+                        .onSizeChanged { diaryTitleHeightPx = it.height }
+                        .verticalDragAnywhere(
+                            onDrag = { delta -> dragDiaryPanel(delta) },
+                            onDragEnd = { finishDiaryPanelDrag() },
+                            onDragCancel = { finishDiaryPanelDrag() }
+                        )
+                ) {
+                    DiaryTitleHeader(
+                        state = state,
+                        vm = vm,
+                        onOpenSearch = openSearch
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clipToBounds()
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .graphicsLayer { translationY = -diaryPanelOffsetPx }
                             .background(headerScrim)
-                            .onSizeChanged { diaryTitleHeightPx = it.height }
+                            .onSizeChanged { diaryPanelHeightPx = it.height }
                             .verticalDragAnywhere(
                                 onDrag = { delta -> dragDiaryPanel(delta) },
                                 onDragEnd = { finishDiaryPanelDrag() },
                                 onDragCancel = { finishDiaryPanelDrag() }
                             )
                     ) {
-                        DiaryTitleHeader(
+                        DiaryPanelHeader(
                             state = state,
                             vm = vm,
+                            onlyUnfinished = onlyUnfinished,
+                            onToggleUnfinished = { onlyUnfinished = !onlyUnfinished },
                             onOpenSearch = openSearch
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clipToBounds()
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer { translationY = -diaryPanelOffsetPx }
-                                .background(headerScrim)
-                                .onSizeChanged { diaryPanelHeightPx = it.height }
-                                .verticalDragAnywhere(
-                                    onDrag = { delta -> dragDiaryPanel(delta) },
-                                    onDragEnd = { finishDiaryPanelDrag() },
-                                    onDragCancel = { finishDiaryPanelDrag() }
-                                )
-                        ) {
-                            DiaryPanelHeader(
-                                state = state,
-                                vm = vm,
-                                onlyUnfinished = onlyUnfinished,
-                                onToggleUnfinished = { onlyUnfinished = !onlyUnfinished },
-                                onOpenSearch = openSearch
+                }
+            }
+        } else {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .background(headerScrim)
+                    .onSizeChanged { headerHeightPx = it.height }
+            ) {
+                when (state.tab) {
+                    1 -> MarksHeaderOverlay(state, vm)
+                    2 -> ProfileHeaderOverlay()
+                    else -> SettingsHeaderOverlay()
+                }
+            }
+        }
+
+        if (state.tab == 0 && diaryPanelHeightPx > 0 && panelHiddenFraction > 0.05f) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = with(density) { diaryTitleHeightPx.toDp() } + 4.dp)
+                    .size(width = 72.dp, height = 28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { settleDiaryPanel(0f) }
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Показать панель"
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 40.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(
+                            MaterialTheme.colorScheme.onSurface.copy(
+                                alpha = 0.42f * panelHiddenFraction
                             )
+                        )
+                )
+            }
+        }
+
+        // Нижний док: Miuix GlassNavigationBar или Glasmio GlassSurface.
+        FloatingDock(
+            selectedIndex = state.tab,
+            items = dockItems,
+            onSelect = vm::selectTab,
+            onAction = { id ->
+                when (id) {
+                    "search" -> openSearch(Rect.Zero)
+                    "notes" -> vm.openTodayNote()
+                }
+            },
+            backdrop = dockBackdropArg,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            showLabels = appearance.dockLabels,
+            maxWidthDp = if (isLandscape) 360 else null,
+            compact = isLandscape,
+            glasmio = glasmio
+        )
+
+        val exp = expanded
+        if (exp != null) {
+            LessonExpandedOverlay(
+                expanded = exp,
+                state = state,
+                vm = vm,
+                onClose = { expanded = null }
+            )
+        }
+
+        SearchOverlayHost(
+            open = state.searchOpen,
+            anchor = searchAnchor,
+            state = state,
+            vm = vm
+        )
+
+        if (expanded == null && !state.searchOpen) {
+            AiAssistantHost(state = state, vm = vm)
+        }
+
+        UpdateDialog(state = state, vm = vm)
+    }
+
+    CompositionLocalProvider(
+        LocalAppearance provides appearance,
+        LocalBottomInset provides bottomInset
+    ) {
+        if (glasmio) {
+            GlasmioBackdropHost(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .onSizeChanged { rootHeightPx = it.height },
+                sampledContent = { _ ->
+                    WallpaperBackground(
+                        wallpaperId = appearance.wallpaper,
+                        customVersion = appearance.customWallpaperVersion,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                },
+                overlayContent = { _ ->
+                    Box(Modifier.fillMaxSize().then(backTransform)) {
+                        tabContent()
+                        chrome(null)
+                    }
+                }
+            )
+        } else {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .onSizeChanged { rootHeightPx = it.height }
+            ) {
+                // Фоновый слой отдельно записывается для стеклянных карточек уроков.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(cardBackdrop)
+                ) {
+                    WallpaperBackground(
+                        wallpaperId = appearance.wallpaper,
+                        customVersion = appearance.customWallpaperVersion,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                // Scrollable content lives inside the backdrop layer that the glass dock refracts.
+                Box(Modifier.fillMaxSize().then(backTransform)) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(dockBackdrop)
+                    ) {
+                        CompositionLocalProvider(LocalMiuixBackdrop provides cardBackdrop) {
+                            tabContent()
                         }
                     }
                 }
-            } else {
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .background(headerScrim)
-                        .onSizeChanged { headerHeightPx = it.height }
-                ) {
-                    when (state.tab) {
-                        1 -> MarksHeaderOverlay(state, vm)
-                        2 -> ProfileHeaderOverlay()
-                        else -> SettingsHeaderOverlay()
-                    }
-                }
-            }
 
-            if (state.tab == 0 && diaryPanelHeightPx > 0 && panelHiddenFraction > 0.05f) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = with(density) { diaryTitleHeightPx.toDp() } + 4.dp)
-                        .size(width = 72.dp, height = 28.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { settleDiaryPanel(0f) }
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = "Показать панель"
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 40.dp, height = 4.dp)
-                            .clip(CircleShape)
-                            .background(
-                                MaterialTheme.colorScheme.onSurface.copy(
-                                    alpha = 0.42f * panelHiddenFraction
-                                )
-                            )
+                // Miuix progressive blur along screen edges (fades to sharp content toward the middle).
+                if (appearance.blurBottom) {
+                    EdgeBlurStrip(
+                        backdrop = dockBackdrop,
+                        isTop = false,
+                        heightPx = bottomBlurPx,
+                        blurStrength = appearance.blurStrength,
+                        quickMode = quickMode,
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
+                if (appearance.blurTop) {
+                    EdgeBlurStrip(
+                        backdrop = dockBackdrop,
+                        isTop = true,
+                        heightPx = topBlurPx,
+                        blurStrength = appearance.blurStrength,
+                        quickMode = quickMode,
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    )
+                }
+
+                chrome(dockBackdrop)
             }
-
-            // Miuix liquid-glass navigation bar; handles its own bottom inset padding.
-            FloatingDock(
-                selectedIndex = state.tab,
-                onSelect = vm::selectTab,
-                backdrop = backdrop,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                showLabels = appearance.dockLabels,
-                maxWidthDp = if (isLandscape) 360 else null,
-                showToggle = isLandscape
-            )
-
-            val exp = expanded
-            if (exp != null) {
-                LessonExpandedOverlay(
-                    expanded = exp,
-                    state = state,
-                    vm = vm,
-                    onClose = { expanded = null }
-                )
-            }
-
-            SearchOverlayHost(
-                open = state.searchOpen,
-                anchor = searchAnchor,
-                state = state,
-                vm = vm
-            )
         }
     }
 }

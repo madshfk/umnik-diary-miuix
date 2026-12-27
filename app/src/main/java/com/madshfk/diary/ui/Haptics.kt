@@ -17,6 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.neoruaa.glasmio.core.GlassEmphasis
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioSlider
+import io.github.neoruaa.glasmio.ui.GlasmioSwitch
 
 /** Короткая вибрация нажатия с силой 0..1 (амплитуда 1..255). */
 fun performTapHaptic(context: Context, enabled: Boolean, strength: Float) {
@@ -55,6 +60,20 @@ fun DiaryFilterChip(
     shape: Shape = RoundedCornerShape(14.dp)
 ) {
     val tap = rememberTapHaptic()
+    if (isGlasmioDesign(LocalAppearance.current)) {
+        GlasmioButton(
+            onClick = {
+                tap()
+                onClick()
+            },
+            modifier = modifier,
+            size = GlasmioButtonSize.Small,
+            emphasis = if (selected) GlassEmphasis.Prominent else GlassEmphasis.Regular
+        ) {
+            label()
+        }
+        return
+    }
     FilterChip(
         selected = selected,
         onClick = {
@@ -77,6 +96,24 @@ fun DiarySlider(
 ) {
     val tap = rememberTapHaptic()
     var lastStep by remember { mutableIntStateOf(-1) }
+    if (isGlasmioDesign(LocalAppearance.current)) {
+        GlasmioSlider(
+            value = value,
+            onValueChange = { v ->
+                val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
+                val step = (((v - valueRange.start) / span) * 28f).toInt()
+                if (step != lastStep) {
+                    lastStep = step
+                    tap()
+                }
+                onValueChange(v)
+            },
+            modifier = modifier,
+            valueRange = valueRange,
+            enabled = enabled
+        )
+        return
+    }
     Slider(
         value = value,
         onValueChange = { v ->
@@ -92,4 +129,46 @@ fun DiarySlider(
         enabled = enabled,
         valueRange = valueRange
     )
+}
+
+/** Переключатель с виброоткликом: Miuix Switch или Glasmio Switch. */
+@Composable
+fun DiarySwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val tap = rememberTapHaptic()
+    if (isGlasmioDesign(LocalAppearance.current)) {
+        GlasmioSwitch(
+            checked = checked,
+            onCheckedChange = { value ->
+                if (enabled) tap()
+                onCheckedChange(value)
+            },
+            modifier = modifier,
+            enabled = enabled
+        )
+    } else {
+        top.yukonga.miuix.kmp.basic.Switch(
+            checked = checked,
+            onCheckedChange = { value ->
+                if (enabled) tap()
+                onCheckedChange(value)
+            },
+            modifier = modifier,
+            enabled = enabled,
+            colors = top.yukonga.miuix.kmp.basic.SwitchDefaults.switchColors(
+                checkedThumbColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onPrimary,
+                uncheckedThumbColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurface,
+                checkedTrackColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary,
+                uncheckedTrackColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceContainerVariant.copy(alpha = 0.32f),
+                disabledCheckedThumbColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.disabledOnPrimary,
+                disabledUncheckedThumbColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.disabledOnSecondary,
+                disabledCheckedTrackColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.disabledPrimary,
+                disabledUncheckedTrackColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.disabledSecondary
+            )
+        )
+    }
 }

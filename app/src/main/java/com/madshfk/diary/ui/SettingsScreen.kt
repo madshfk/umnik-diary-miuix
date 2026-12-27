@@ -35,9 +35,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +59,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -112,15 +115,10 @@ private fun HapticSwitch(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true
 ) {
-    val tap = rememberTapHaptic()
-    Switch(
+    DiarySwitch(
         checked = checked,
-        onCheckedChange = { value ->
-            if (enabled) tap()
-            onCheckedChange(value)
-        },
-        enabled = enabled,
-        colors = diarySwitchColors()
+        onCheckedChange = onCheckedChange,
+        enabled = enabled
     )
 }
 
@@ -161,6 +159,8 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
     val context = LocalContext.current
     val customWallpaper = rememberCustomWallpaperThumb(appearance.customWallpaperVersion)
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+    var showAccentPicker by remember { mutableStateOf(false) }
+    var showDockEditor by remember { mutableStateOf(false) }
     val photoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
@@ -245,6 +245,41 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
         }
 
         item {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Text(
+                    text = "Дизайн интерфейса",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Miuix — текущий стиль HyperOS. Glasmio — жидкое стекло в стиле iOS 27 (Android 12+). Выбор сохраняется после перезапуска.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    DiaryFilterChip(
+                        selected = appearance.designMode != "glasmio",
+                        onClick = { vm.setDesignMode("miuix") },
+                        label = { Text("Miuix") }
+                    )
+                    DiaryFilterChip(
+                        selected = appearance.designMode == "glasmio",
+                        onClick = { vm.setDesignMode("glasmio") },
+                        label = { Text("Glasmio") }
+                    )
+                }
+            }
+        }
+
+        item {
             Column {
                 SectionTitle("Обои")
                 Spacer(Modifier.height(8.dp))
@@ -317,6 +352,22 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                             onClick = { vm.setCustomAccent(argb) }
                         )
                     }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { showAccentPicker = true },
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    val preview = Color(appearance.customAccent)
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(preview)
+                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), CircleShape)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Выбрать любой цвет…")
                 }
                 Spacer(Modifier.height(12.dp))
                 AccentLivePreview()
@@ -549,6 +600,26 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         enabled = !appearance.quickMode
                     )
                 }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Размытие карточек уроков",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Стеклянное размытие фона под карточками (в режиме Miuix)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    HapticSwitch(
+                        checked = appearance.cardBlurEnabled,
+                        onCheckedChange = vm::setCardBlurEnabled
+                    )
+                }
             }
         }
 
@@ -594,7 +665,7 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Даты колонкой слева, предмет открывается на весь экран",
+                            text = "Фокус на текущем: сверху крупная карточка текущего или следующего урока с таймером, остальные уроки — тонкими строками",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -603,6 +674,79 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     HapticSwitch(
                         checked = appearance.compactMode,
                         onCheckedChange = vm::setCompactMode
+                    )
+                }
+            }
+        }
+
+        item {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Text(
+                    text = "Док-бар",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "До 4 иконок: разделы, поиск и заметка дня. Поиск и заметка исчезают с прежнего места, когда перенесены в док.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { showDockEditor = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Настроить док")
+                }
+            }
+        }
+
+        item {
+            AiSettingsCard(appearance = appearance, vm = vm)
+        }
+
+        item {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Text(
+                    text = "Обновления",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Текущая версия ${AppInfo.VERSION}. Приложение само проверяет новые версии на GitHub и предлагает скачать APK.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { vm.checkForUpdate(false) },
+                    enabled = !state.updateChecking,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(if (state.updateChecking) "Проверка обновлений…" else "Проверить обновления")
+                }
+                state.updateError?.let { err ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Ошибка проверки: $err",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                state.updateInfo?.let { info ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Доступна версия ${info.version}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -724,6 +868,117 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                 modifier = Modifier.padding(start = 4.dp, top = 4.dp)
             )
         }
+    }
+
+    if (showAccentPicker) {
+        val initial = if (appearance.accent == "custom") {
+            Color(appearance.customAccent)
+        } else {
+            Color(0xFF2F6BDE)
+        }
+        AccentPickerDialog(
+            initialColor = initial,
+            onDismiss = { showAccentPicker = false },
+            onSelect = { color -> vm.setCustomAccent(color.toArgb()) }
+        )
+    }
+    if (showDockEditor) {
+        DockEditorDialog(
+            state = state,
+            vm = vm,
+            onDismiss = { showDockEditor = false }
+        )
+    }
+}
+
+@Composable
+private fun AiSettingsCard(
+    appearance: com.madshfk.diary.data.AppearanceSettings,
+    vm: DiaryViewModel
+) {
+    val context = LocalContext.current
+    var key by remember(appearance.aiApiKey) { mutableStateOf(appearance.aiApiKey) }
+    var baseUrl by remember(appearance.aiBaseUrl) { mutableStateOf(appearance.aiBaseUrl) }
+    var model by remember(appearance.aiModel) { mutableStateOf(appearance.aiModel) }
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Text(
+            text = "ИИ-помощник",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Работает только через ваш API-ключ (OpenAI-совместимый /chat/completions). Ключ не встроен в приложение и хранится только на этом устройстве.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = key,
+            onValueChange = { key = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("API-ключ") },
+            placeholder = { Text("sk-…") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            shape = RoundedCornerShape(14.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = baseUrl,
+            onValueChange = { baseUrl = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Адрес API") },
+            placeholder = { Text("https://api.openai.com/v1") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = model,
+            onValueChange = { model = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Название модели") },
+            placeholder = { Text("gpt-4o-mini") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp)
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = {
+                    vm.setAiSettings(key, baseUrl, model)
+                    Toast.makeText(context, "Настройки ИИ сохранены", Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Сохранить")
+            }
+            OutlinedButton(
+                onClick = vm::clearAiMessages,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Очистить чат")
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (appearance.aiApiKey.isBlank()) {
+                "Ключ не указан — помощник не будет отвечать"
+            } else {
+                "Подключено: ${appearance.aiModel}"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = if (appearance.aiApiKey.isBlank()) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.primary
+        )
     }
 }
 
@@ -874,10 +1129,10 @@ private fun AdvancedHeaderCard(
         Spacer(Modifier.height(6.dp))
         SettingSliderRow(
             title = "Плотность подложки заголовка",
-            subtitle = "Непрозрачность фона под заголовком",
+            subtitle = "Непрозрачность фона под заголовком (0% — полностью прозрачная)",
             valueText = "${(appearance.headerScrim * 100).roundToInt()}%",
             value = appearance.headerScrim,
-            range = 0.2f..1f,
+            range = 0f..1f,
             onChange = vm::setHeaderScrim
         )
     }

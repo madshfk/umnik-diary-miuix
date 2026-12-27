@@ -1,5 +1,7 @@
 package com.madshfk.diary.ui
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +73,8 @@ fun ProfileScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
     val settingsSource = remember { MutableInteractionSource() }
     val diagSource = remember { MutableInteractionSource() }
     val briefSource = remember { MutableInteractionSource() }
+    val siteSource = remember { MutableInteractionSource() }
+    val updateSource = remember { MutableInteractionSource() }
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -181,6 +185,31 @@ fun ProfileScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                 interactionSource = settingsSource
             ) {
                 Text("Оформление и настройки")
+            }
+
+            Spacer(Modifier.height(10.dp))
+            FilledTonalButton(
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://one.umnik-zo.ru"))
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().pressScale(siteSource),
+                interactionSource = siteSource
+            ) {
+                Text("Открыть сайт дневника")
+            }
+
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { vm.checkForUpdate(false) },
+                enabled = !state.updateChecking,
+                modifier = Modifier.fillMaxWidth().pressScale(updateSource),
+                interactionSource = updateSource
+            ) {
+                Text(if (state.updateChecking) "Проверка обновлений…" else "Проверить обновления")
             }
 
             Spacer(Modifier.height(16.dp))

@@ -57,6 +57,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -117,6 +118,7 @@ import com.madshfk.diary.data.dayNoteKey
 import com.madshfk.diary.data.effectiveLessonTime
 import com.madshfk.diary.data.homeworkKey
 import com.madshfk.diary.data.mondayOf
+import com.madshfk.diary.data.parseDockItems
 import com.madshfk.diary.data.parseLessonTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -188,7 +190,7 @@ fun DiaryPanelHeader(
                     onShowOverdue = { showOverdue = true }
                 )
             }
-            !compact -> {
+            else -> {
                 SwipeableDateStrip(state, vm)
                 Spacer(Modifier.height(4.dp))
                 ParticipantRow(state, vm, compact = false, onOpenSearch = onOpenSearch)
@@ -239,44 +241,20 @@ fun DiaryScreen(
                     ?: HomeworkStatus.TODO) != HomeworkStatus.DONE
         }.sortedWith(compareBy({ it.date }, { it.number ?: Int.MAX_VALUE }))
     }
-    if (compact) {
-        Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(topInset))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
-                CompactDateColumn(state, vm)
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    ParticipantRow(state, vm, compact = true, onOpenSearch = onOpenSearch)
-                    DiaryControls(
-                        onlyUnfinished = onlyUnfinished,
-                        onToggleUnfinished = onToggleUnfinished,
-                        overdueCount = overdue.size,
-                        onShowOverdue = { showOverdue = true }
-                    )
-                    Box(Modifier.fillMaxWidth().weight(1f)) {
-                        PullToRefreshBox(
-                            isRefreshing = state.diaryLoading,
-                            onRefresh = vm::refresh,
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            SwipeableSchedule(state, vm, onLessonClick, onlyUnfinished, 0.dp)
-                        }
-                    }
-                }
-            }
-        }
-    } else {
-        Box(Modifier.fillMaxSize()) {
-            PullToRefreshBox(
-                isRefreshing = state.diaryLoading,
-                onRefresh = vm::refresh,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                SwipeableSchedule(state, vm, onLessonClick, onlyUnfinished, topInset)
-            }
+    Box(Modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = state.diaryLoading,
+            onRefresh = vm::refresh,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            SwipeableSchedule(
+                state = state,
+                vm = vm,
+                onLessonClick = onLessonClick,
+                onlyUnfinished = onlyUnfinished,
+                topInset = topInset,
+                compactFocus = compact
+            )
         }
     }
 
@@ -444,6 +422,7 @@ private fun WeekHeader(
     val context = LocalContext.current
     val todayMonday = remember { mondayOf(LocalDate.now()) }
     var searchBounds by remember { mutableStateOf(Rect.Zero) }
+    val searchInDock = "search" in parseDockItems(state.appearance.dockItems)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -462,18 +441,20 @@ private fun WeekHeader(
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Предыдущая неделя")
         }
         if (dense) {
-            Spacer(Modifier.width(4.dp))
-            ExpressiveIconButton(
-                onClick = { onOpenSearch(searchBounds) },
-                modifier = Modifier
-                    .size(36.dp)
-                    .onGloballyPositioned { searchBounds = it.boundsInRoot() }
-            ) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = "Поиск",
-                    modifier = Modifier.size(18.dp)
-                )
+            if (!searchInDock) {
+                Spacer(Modifier.width(4.dp))
+                ExpressiveIconButton(
+                    onClick = { onOpenSearch(searchBounds) },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .onGloballyPositioned { searchBounds = it.boundsInRoot() }
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = "Поиск",
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
         AnimatedContent(
@@ -825,6 +806,7 @@ private fun ParticipantRow(
 ) {
     val context = LocalContext.current
     var searchBounds by remember { mutableStateOf(Rect.Zero) }
+    val searchInDock = "search" in parseDockItems(state.appearance.dockItems)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -864,19 +846,21 @@ private fun ParticipantRow(
                 )
             }
         }
-        ExpressiveIconButton(
-            onClick = { onOpenSearch(searchBounds) },
-            modifier = Modifier
-                .size(36.dp)
-                .onGloballyPositioned { searchBounds = it.boundsInRoot() }
-        ) {
-            Icon(
-                Icons.Default.Search,
-                contentDescription = "Поиск",
-                modifier = Modifier.size(20.dp)
-            )
+        if (!searchInDock) {
+            ExpressiveIconButton(
+                onClick = { onOpenSearch(searchBounds) },
+                modifier = Modifier
+                    .size(36.dp)
+                    .onGloballyPositioned { searchBounds = it.boundsInRoot() }
+            ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Поиск",
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(4.dp))
         }
-        Spacer(Modifier.width(4.dp))
         ExpressiveIconButton(
             onClick = {
                 val date = state.selectedDate
@@ -916,7 +900,8 @@ private fun SwipeableSchedule(
     vm: DiaryViewModel,
     onLessonClick: (LocalDate, Lesson, Rect) -> Unit,
     onlyUnfinished: Boolean,
-    topInset: Dp = 0.dp
+    topInset: Dp = 0.dp,
+    compactFocus: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -1016,13 +1001,13 @@ private fun SwipeableSchedule(
         // Three live pages: previous, current and next day follow the finger,
         // so neighbouring days slide in while dragging.
         DayPageLayer(offsetX = tx - w) {
-            DaySchedulePage(state, vm, baseDate.minusDays(1), onLessonClick, onlyUnfinished, topInset)
+            DaySchedulePage(state, vm, baseDate.minusDays(1), onLessonClick, onlyUnfinished, topInset, compactFocus)
         }
         DayPageLayer(offsetX = tx) {
-            DaySchedulePage(state, vm, baseDate, onLessonClick, onlyUnfinished, topInset)
+            DaySchedulePage(state, vm, baseDate, onLessonClick, onlyUnfinished, topInset, compactFocus)
         }
         DayPageLayer(offsetX = tx + w) {
-            DaySchedulePage(state, vm, baseDate.plusDays(1), onLessonClick, onlyUnfinished, topInset)
+            DaySchedulePage(state, vm, baseDate.plusDays(1), onLessonClick, onlyUnfinished, topInset, compactFocus)
         }
     }
 }
@@ -1050,13 +1035,15 @@ private fun DaySchedulePage(
     date: LocalDate,
     onLessonClick: (LocalDate, Lesson, Rect) -> Unit,
     onlyUnfinished: Boolean,
-    topInset: Dp = 0.dp
+    topInset: Dp = 0.dp,
+    compactFocus: Boolean = false
 ) {
     val isSelected = date == state.selectedDate
     val listState = remember(date) { LazyListState() }
     val today = LocalDate.now()
     val isToday = date == today
     val shortened = state.appearance.shortenedLessons
+    val notesInDock = "notes" in parseDockItems(state.appearance.dockItems)
     var now by remember { mutableStateOf(LocalTime.now()) }
     var noteOpen by remember(date) { mutableStateOf(false) }
     var noteComposed by remember(date) { mutableStateOf(false) }
@@ -1066,7 +1053,21 @@ private fun DaySchedulePage(
     var pageOrigin by remember { mutableStateOf(Offset.Zero) }
     var noteCardWidth by remember { mutableIntStateOf(0) }
     var noteCardHeight by remember { mutableIntStateOf(0) }
+    var lastNoteRequest by remember { mutableIntStateOf(state.noteRequestId) }
     val pageDensity = LocalDensity.current
+    LaunchedEffect(state.noteRequestId) {
+        if (state.noteRequestId > lastNoteRequest) {
+            lastNoteRequest = state.noteRequestId
+            if (isSelected) {
+                val headerBottom = with(pageDensity) { (topInset + 8.dp).toPx() }
+                noteAnchor = state.noteRequestAnchor
+                    ?: Rect(0f, headerBottom, 0f, headerBottom)
+                noteOpen = true
+                noteComposed = true
+                runCatching { listState.scrollToItem(0) }
+            }
+        }
+    }
     LaunchedEffect(noteOpen, noteCardHeight) {
         if (noteOpen && noteCardHeight > 0) {
             noteProgress.animateTo(
@@ -1128,6 +1129,9 @@ private fun DaySchedulePage(
             } else {
                 -1
             }
+            val compactFocusInfo = if (compactFocus && !dayLessons.isNullOrEmpty()) {
+                computeCompactFocus(dayLessons, isToday, now, shortened)
+            } else null
             Box(
                 Modifier
                     .fillMaxSize()
@@ -1154,7 +1158,7 @@ private fun DaySchedulePage(
                             )
                         }
                     }
-                    if (isToday && !allLessons.isNullOrEmpty() && dayLessons != null) {
+                    if (!compactFocus && isToday && !allLessons.isNullOrEmpty() && dayLessons != null) {
                         item(key = "now_banner") {
                             DayNowBanner(
                                 lessons = allLessons,
@@ -1163,7 +1167,7 @@ private fun DaySchedulePage(
                             )
                         }
                     }
-                    if (sameWeek) {
+                    if (sameWeek && !notesInDock) {
                         item(key = "day_note_$date") {
                             val noteValue = state.notes[dayNoteKey(date)].orEmpty()
                             DayNoteButton(
@@ -1199,6 +1203,41 @@ private fun DaySchedulePage(
                                 FilterEmptyCard()
                             } else {
                                 EmptyDayCard(state, date)
+                            }
+                        }
+                    } else if (compactFocus && compactFocusInfo != null) {
+                        val info = compactFocusInfo
+                        val focusLesson = dayLessons[info.index]
+                        item(key = "compact_focus_${date}_${info.index}") {
+                            AppearItem(index = 0) {
+                                CompactFocusCard(
+                                    lesson = focusLesson,
+                                    date = date,
+                                    state = state,
+                                    vm = vm,
+                                    mode = info.mode,
+                                    now = now,
+                                    onClick = { anchor -> onLessonClick(date, focusLesson, anchor) }
+                                )
+                            }
+                        }
+                        val rest = dayLessons.mapIndexedNotNull { idx, item ->
+                            if (idx == info.index) null else idx to item
+                        }
+                        items(
+                            items = rest,
+                            key = { (index, lesson) ->
+                                "${date}_${index}_${lesson.number}_${lesson.subject}"
+                            }
+                        ) { (index, lesson) ->
+                            AppearItem(index = index) {
+                                CompactLessonRow(
+                                    lesson = lesson,
+                                    date = date,
+                                    state = state,
+                                    isCurrent = isToday && index == currentIndex,
+                                    onClick = { anchor -> onLessonClick(date, lesson, anchor) }
+                                )
                             }
                         }
                     } else {
@@ -1351,6 +1390,275 @@ private fun DayNowBanner(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
+        }
+    }
+}
+
+private data class CompactFocusInfo(val index: Int, val mode: String)
+
+private fun computeCompactFocus(
+    lessons: List<Lesson>,
+    isToday: Boolean,
+    now: LocalTime,
+    shortened: Boolean
+): CompactFocusInfo? {
+    if (lessons.isEmpty()) return null
+    if (!isToday) return CompactFocusInfo(0, "other")
+    fun window(lesson: Lesson): Pair<LocalTime, LocalTime>? {
+        val (b, e) = effectiveLessonTime(lesson.number, lesson.timeBegin, lesson.timeEnd, shortened)
+        val begin = parseLessonTime(b) ?: return null
+        val end = parseLessonTime(e) ?: begin.plusMinutes(45)
+        return begin to end
+    }
+    val currentIndex = lessons.indexOfFirst { lesson ->
+        val w = window(lesson)
+        w != null && !now.isBefore(w.first) && now.isBefore(w.second)
+    }
+    if (currentIndex >= 0) return CompactFocusInfo(currentIndex, "now")
+    val nextIndex = lessons.indices
+        .mapNotNull { i -> window(lessons[i])?.let { i to it } }
+        .filter { (_, w) -> w.first.isAfter(now) }
+        .minByOrNull { (_, w) -> w.first }
+        ?.first
+    if (nextIndex != null) return CompactFocusInfo(nextIndex, "next")
+    return CompactFocusInfo(0, "other")
+}
+
+/** Компактный режим «Фокус на текущем»: крупная карточка сейчас/следующего урока с таймером. */
+@Composable
+private fun CompactFocusCard(
+    lesson: Lesson,
+    date: LocalDate,
+    state: UiState,
+    vm: DiaryViewModel,
+    mode: String,
+    now: LocalTime,
+    onClick: (Rect) -> Unit
+) {
+    var badgeBounds by remember { mutableStateOf(Rect.Zero) }
+    val shortened = state.appearance.shortenedLessons
+    val (timeBegin, timeEnd) = effectiveLessonTime(
+        lesson.number,
+        lesson.timeBegin,
+        lesson.timeEnd,
+        shortened
+    )
+    val begin = parseLessonTime(timeBegin ?: "")
+    val end = parseLessonTime(timeEnd ?: "") ?: begin?.plusMinutes(45)
+    val hwKey = homeworkKey(state.selectedGuid, date, lesson)
+    val hwStatus = state.homeworkStatuses[hwKey] ?: HomeworkStatus.TODO
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { onClick(badgeBounds) },
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f),
+        contentPadding = PaddingValues(16.dp),
+        glassBlur = true
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = when (mode) {
+                    "now" -> "СЕЙЧАС ИДЁТ"
+                    "next" -> "СЛЕДУЮЩИЙ УРОК"
+                    else -> "УРОК ДНЯ"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f)
+            )
+            if (begin != null && end != null) {
+                Text(
+                    text = "${timeBegin?.take(5)}–${timeEnd?.take(5)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                modifier = Modifier.onGloballyPositioned { badgeBounds = it.boundsInRoot() },
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primary
+            ) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = lesson.number?.toString()
+                            ?: lesson.subject.trim().firstOrNull()?.uppercaseChar()?.toString()
+                            ?: "•",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = lesson.subject,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val sub = listOfNotNull(
+                    lesson.teacher?.takeIf { it.isNotBlank() },
+                    lesson.topic?.takeIf { it.isNotBlank() }?.let { "Тема: $it" }
+                ).joinToString(" · ")
+                if (sub.isNotEmpty()) {
+                    Text(
+                        text = sub,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        if (mode == "now" && begin != null && end != null) {
+            val total = Duration.between(begin, end).seconds.coerceAtLeast(1L)
+            val remaining = Duration.between(now, end).seconds.coerceAtLeast(0L)
+            val progress = (1f - remaining.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "До конца урока",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = minutesSeconds(remaining),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
+            )
+        } else if (mode == "next" && begin != null) {
+            val remaining = Duration.between(now, begin).seconds.coerceAtLeast(0L)
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "До начала урока",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = minutesSeconds(remaining),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+        lesson.homework?.takeIf { it.isNotBlank() }?.let { hw ->
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "ДЗ: $hw",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (hwStatus == HomeworkStatus.DONE) {
+                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                },
+                textDecoration = if (hwStatus == HomeworkStatus.DONE) TextDecoration.LineThrough else null,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactLessonRow(
+    lesson: Lesson,
+    date: LocalDate,
+    state: UiState,
+    isCurrent: Boolean,
+    onClick: (Rect) -> Unit
+) {
+    var badgeBounds by remember { mutableStateOf(Rect.Zero) }
+    val hwKey = homeworkKey(state.selectedGuid, date, lesson)
+    val hwStatus = state.homeworkStatuses[hwKey] ?: HomeworkStatus.TODO
+    val isDone = hwStatus == HomeworkStatus.DONE
+    val (timeBegin, _) = effectiveLessonTime(
+        lesson.number,
+        lesson.timeBegin,
+        lesson.timeEnd,
+        state.appearance.shortenedLessons
+    )
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { onClick(badgeBounds) },
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        glassBlur = true
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .onGloballyPositioned { badgeBounds = it.boundsInRoot() }
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (isCurrent) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.primaryContainer
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = lesson.number?.toString() ?: "•",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isCurrent) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = lesson.subject,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val hw = lesson.homework?.takeIf { it.isNotBlank() }
+                if (hw != null) {
+                    Text(
+                        text = "ДЗ: $hw",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textDecoration = if (isDone) TextDecoration.LineThrough else null
+                    )
+                }
+            }
+            timeBegin?.take(5)?.let { t ->
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = t,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (lesson.marks.isNotEmpty()) {
+                Spacer(Modifier.width(6.dp))
+                MarkChip(lesson.marks.first())
+            }
         }
     }
 }
@@ -1586,7 +1894,8 @@ private fun LessonCard(
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
         } else {
             null
-        }
+        },
+        glassBlur = true
     ) {
         Row(Modifier.fillMaxWidth()) {
             Column(

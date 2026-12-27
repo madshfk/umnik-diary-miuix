@@ -1,6 +1,6 @@
 package com.madshfk.diary.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -55,6 +55,7 @@ import com.madshfk.diary.data.Lesson
 import com.madshfk.diary.data.effectiveLessonTime
 import com.madshfk.diary.data.lessonNoteKey
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 
 data class ExpandedLesson(
     val lesson: Lesson,
@@ -99,10 +100,21 @@ fun LessonExpandedOverlay(
         }
     }
 
+    var backProgress by remember { mutableFloatStateOf(0f) }
     val requestClose: () -> Unit = {
         if (!closing) closing = true
     }
-    BackHandler { requestClose() }
+    PredictiveBackHandler(enabled = !closing) { events ->
+        try {
+            events.collect { event ->
+                backProgress = event.progress.coerceIn(0f, 1f)
+            }
+            backProgress = 0f
+            requestClose()
+        } catch (_: CancellationException) {
+            backProgress = 0f
+        }
+    }
 
     val widthPx = if (rootSize.width > 0) rootSize.width.toFloat() else 1f
     val heightPx = if (rootSize.height > 0) rootSize.height.toFloat() else 1f
@@ -129,10 +141,11 @@ fun LessonExpandedOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    this.scaleX = targetScaleX
-                    this.scaleY = targetScaleY
+                    val backScale = 1f - 0.05f * backProgress
+                    this.scaleX = targetScaleX * backScale
+                    this.scaleY = targetScaleY * backScale
                     translationX = tx
-                    translationY = ty
+                    translationY = ty + backProgress * 20.dp.toPx()
                     transformOrigin = TransformOrigin(0.5f, 0.5f)
                 }
                 .clip(shape),

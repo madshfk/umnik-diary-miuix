@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -37,8 +38,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import com.madshfk.diary.data.AppearanceSettings
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.glasmioColorScheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
@@ -96,6 +100,24 @@ val LocalAppearance = compositionLocalOf { AppearanceSettings() }
 val LocalBottomInset = compositionLocalOf { 130.dp }
 val LocalIsDarkTheme = compositionLocalOf { false }
 val LocalOled = compositionLocalOf { false }
+val LocalMiuixBackdrop = compositionLocalOf<Backdrop?> { null }
+
+fun isGlasmioDesign(appearance: AppearanceSettings): Boolean = appearance.designMode == "glasmio"
+
+/**
+ * Подбирает читаемый оттенок акцента: в тёмной теме осветляет слишком тёмный цвет,
+ * в светлой — затемняет слишком светлый, сохраняя оттенок.
+ */
+fun readableAccent(color: Color, dark: Boolean): Color {
+    val lum = color.luminance()
+    return if (dark) {
+        if (lum >= 0.42f) color
+        else lerp(color, Color.White, ((0.42f - lum) / 0.55f).coerceIn(0f, 0.75f))
+    } else {
+        if (lum <= 0.36f) color
+        else lerp(color, Color.Black, ((lum - 0.36f) / 0.64f).coerceIn(0f, 0.72f))
+    }
+}
 
 fun cardDensityScale(id: String): Float = when (id) {
     "compact" -> 0.72f
@@ -229,6 +251,34 @@ fun DiaryTheme(
     }
     val seed = paletteSeed(appearance.palette, appearance.accent, appearance.customAccent)
     val style = paletteStyle(appearance.palette, appearance.accent)
+    val baseDensity = LocalDensity.current
+    val scale = appearance.fontScale.coerceIn(0.75f, 1.5f)
+    val uiScale = appearance.uiScale.coerceIn(0.75f, 1.4f)
+    if (appearance.designMode == "glasmio") {
+        val glasmioAccent = readableAccent(seed ?: Color(0xFF2F6BDE), dark)
+        val glasmioScheme = remember(glasmioAccent, dark) {
+            val base = glasmioColorScheme(dark, glasmioAccent)
+            val onAccent = if (glasmioAccent.luminance() > 0.5f) Color.Black else Color.White
+            base.copy(primary = glasmioAccent, onPrimary = onAccent, secondary = glasmioAccent, tertiary = glasmioAccent)
+        }
+        GlasmioTheme(isDark = dark, colorScheme = glasmioScheme) {
+            val colors = MaterialTheme.colorScheme
+            CompositionLocalProvider(
+                LocalContentColor provides colors.onBackground,
+                LocalDensity provides Density(
+                    density = baseDensity.density * uiScale,
+                    fontScale = baseDensity.fontScale * scale
+                ),
+                LocalCardDensity provides appearance.cardDensity,
+                LocalAppearance provides appearance,
+                LocalIsDarkTheme provides dark,
+                LocalOled provides oled
+            ) {
+                content()
+            }
+        }
+        return
+    }
     val controller = remember(seed, style, dark) {
         ThemeController(
             colorSchemeMode = ColorSchemeMode.MonetSystem,
@@ -238,9 +288,6 @@ fun DiaryTheme(
             isDark = dark
         )
     }
-    val baseDensity = LocalDensity.current
-    val scale = appearance.fontScale.coerceIn(0.75f, 1.5f)
-    val uiScale = appearance.uiScale.coerceIn(0.75f, 1.4f)
     MiuixTheme(controller = controller) {
         val miuixColors = MiuixTheme.colorScheme
         val miuixTextStyles = MiuixTheme.textStyles

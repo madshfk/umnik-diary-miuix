@@ -16,10 +16,10 @@ android {
 
     defaultConfig {
         applicationId = "com.madshfk.diary.miuix"
-        minSdk = 26
+        minSdk = 31
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
     }
 
     val keystoreFile = rootProject.file("keystore/release.jks")
@@ -92,6 +92,11 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:$miuixVersion")
     implementation("top.yukonga.miuix.kmp:miuix-glass-android:$miuixVersion")
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:$miuixVersion")
+
+    // Glasmio 0.1.7 (iOS 27 Liquid Glass style, Android 12+).
+    val glasmioVersion = "0.1.7"
+    implementation("io.github.neoruaa.glasmio:glasmio-scaffold:$glasmioVersion")
+    implementation("io.github.neoruaa.glasmio:glasmio-preference:$glasmioVersion")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.18.3")

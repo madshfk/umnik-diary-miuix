@@ -49,12 +49,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kyant.capsule.ContinuousRoundedRectangle
+import io.github.neoruaa.glasmio.glass.GlassSurface
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.glass.glass
+import top.yukonga.miuix.kmp.material.GlassColorBlendMode
+import top.yukonga.miuix.kmp.material.GlassColorLayer
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassMaterial
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import java.text.SimpleDateFormat
@@ -254,6 +263,18 @@ fun ExpressiveIconButton(
     content: @Composable () -> Unit
 ) {
     val tap = rememberTapHaptic()
+    if (isGlasmioDesign(LocalAppearance.current)) {
+        GlasmioIconButton(
+            onClick = {
+                tap()
+                onClick()
+            },
+            modifier = modifier
+        ) {
+            content()
+        }
+        return
+    }
     // HyperOS 4 style: soft translucent pill with a thin outline.
     val shape = CircleShape
     IconButton(
@@ -277,6 +298,7 @@ fun ExpressiveCard(
     cornerRadius: Dp? = null,
     contentPadding: PaddingValues = PaddingValues(14.dp),
     border: BorderStroke? = null,
+    glassBlur: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val appearance = LocalAppearance.current
@@ -294,6 +316,25 @@ fun ExpressiveCard(
         )
     }
     val tap = rememberTapHaptic()
+    if (isGlasmioDesign(appearance)) {
+        val shape = RoundedCornerShape(radius)
+        GlassSurface(
+            modifier = modifier.then(
+                if (border != null) Modifier.border(border, shape) else Modifier
+            ),
+            shape = ContinuousRoundedRectangle(radius),
+            onClick = onClick?.let { action ->
+                {
+                    tap()
+                    action()
+                }
+            },
+            contentAlignment = Alignment.TopStart
+        ) {
+            Column(modifier = Modifier.padding(padding), content = content)
+        }
+        return
+    }
     val baseColor = when {
         color != Color.Unspecified -> color
         LocalOled.current -> Color(0xFF0A0A0A)
@@ -301,13 +342,37 @@ fun ExpressiveCard(
     }
     val cardColor = baseColor.copy(alpha = baseColor.alpha * appearance.cardOpacity.coerceIn(0.55f, 1f))
     val shape = RoundedCornerShape(radius)
+    val backdrop = LocalMiuixBackdrop.current
+    val useGlass = glassBlur && appearance.cardBlurEnabled && backdrop != null
+    val glassModifier = if (useGlass && backdrop != null) {
+        Modifier.glass(
+            backdrop = backdrop,
+            shape = GlassShape(radius),
+            style = GlassDefaults.style(LocalIsDarkTheme.current),
+            material = GlassMaterial(
+                blurRadius = (8f + 18f * appearance.blurStrength.coerceIn(0f, 1f)).dp,
+                first = GlassColorLayer(
+                    color = cardColor.copy(
+                        alpha = (0.46f * appearance.cardOpacity.coerceIn(0.55f, 1f))
+                    ),
+                    mode = GlassColorBlendMode.SrcOver
+                )
+            )
+        )
+    } else {
+        Modifier
+    }
     Card(
-        modifier = modifier.then(
-            if (border != null) Modifier.border(border, shape) else Modifier
-        ),
+        modifier = modifier
+            .then(glassModifier)
+            .then(
+                if (border != null) Modifier.border(border, shape) else Modifier
+            ),
         cornerRadius = radius,
         insideMargin = padding,
-        colors = CardDefaults.defaultColors(color = cardColor),
+        colors = CardDefaults.defaultColors(
+            color = if (useGlass) Color.Transparent else cardColor
+        ),
         pressFeedbackType = if (onClick != null) PressFeedbackType.Sink else PressFeedbackType.None,
         onClick = onClick?.let { action ->
             {
