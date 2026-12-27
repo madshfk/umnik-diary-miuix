@@ -79,6 +79,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.madshfk.diary.DiaryViewModel
+import com.madshfk.diary.UiState
 import io.github.neoruaa.glasmio.glass.GlassSurface
 
 /**

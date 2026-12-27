@@ -37,6 +37,7 @@ import com.madshfk.diary.data.lessonNoteKey
 import com.madshfk.diary.data.mondayOf
 import com.madshfk.diary.data.periodKeyOf
 import com.madshfk.diary.ui.cacheUpdatedText
+import com.madshfk.diary.ui.launchApkInstaller
 import com.madshfk.diary.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
