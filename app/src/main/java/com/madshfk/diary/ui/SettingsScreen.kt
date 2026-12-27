@@ -898,6 +898,7 @@ private fun AiSettingsCard(
     var key by remember(appearance.aiApiKey) { mutableStateOf(appearance.aiApiKey) }
     var baseUrl by remember(appearance.aiBaseUrl) { mutableStateOf(appearance.aiBaseUrl) }
     var model by remember(appearance.aiModel) { mutableStateOf(appearance.aiModel) }
+    var showGuide by remember { mutableStateOf(false) }
     ExpressiveCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp)
@@ -971,6 +972,12 @@ private fun AiSettingsCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                OutlinedButton(
+                    onClick = { showGuide = true },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Инструкция")
+                }
                 DiaryButton(
                     onClick = {
                         vm.setAiSettings(key, baseUrl, model)
@@ -980,12 +987,13 @@ private fun AiSettingsCard(
                 ) {
                     Text("Сохранить")
                 }
-                OutlinedButton(
-                    onClick = vm::clearAiMessages,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Очистить чат")
-                }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = vm::clearAiMessages,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Очистить историю чата")
             }
             Spacer(Modifier.height(6.dp))
             Text(
@@ -998,8 +1006,22 @@ private fun AiSettingsCard(
                 color = if (appearance.aiApiKey.isBlank()) MiuixTheme.colorScheme.error
                 else MiuixTheme.colorScheme.primary
             )
+            Text(
+                text = "Хранятся только последние 24 сообщения; в запрос уходят последние 12.",
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+            )
         }
     }
+    AiInstructionDialog(
+        show = showGuide,
+        currentUrl = baseUrl,
+        onDismiss = { showGuide = false },
+        onApply = { url, mdl ->
+            baseUrl = url
+            model = mdl
+        }
+    )
 }
 
 @Composable

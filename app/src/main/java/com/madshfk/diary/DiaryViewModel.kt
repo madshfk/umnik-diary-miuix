@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.madshfk.diary.data.AiChatStore
 import com.madshfk.diary.data.ApiException
 import com.madshfk.diary.data.AppInfo
 import com.madshfk.diary.data.AppearanceSettings
@@ -139,6 +140,10 @@ data class UiState(
     val aiMessages: List<AiMessage> = emptyList(),
     val aiBusy: Boolean = false,
     val aiError: String? = null,
+    // Диалог подтверждения необратимого действия, запрошенного ИИ.
+    val aiConfirmTitle: String? = null,
+    val aiConfirmText: String? = null,
+    val aiPendingAction: String? = null,
     // 1.3.0: открытие заметки дня из дока
     val noteRequestId: Int = 0,
     val noteRequestAnchor: Rect? = null
@@ -152,6 +157,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     private val store = SessionStore(app)
     private val settingsStore = SettingsStore(app)
     private val homeworkStore = HomeworkStore(app)
+    private val aiChatStore = AiChatStore(app)
     private val _state = MutableStateFlow(UiState())
     val state = _state.asStateFlow()
 
@@ -166,6 +172,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         val participants = store.loadParticipants()
         val guid = store.selectedGuid ?: participants.firstOrNull()?.guid
         val appearance = settingsStore.load()
+        val aiHistory = aiChatStore.load()
         if (!cookie.isNullOrBlank() && guid != null && participants.isNotEmpty()) {
             homeworkStore.activeGuid = guid
             _state.value = UiState(
@@ -176,11 +183,12 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 homeworkStatuses = homeworkStore.loadStatuses(guid),
                 storedLessons = homeworkStore.loadLessons(guid),
                 marksHistory = homeworkStore.loadMarksHistory(guid),
-                notes = homeworkStore.loadNotes(guid)
+                notes = homeworkStore.loadNotes(guid),
+                aiMessages = aiHistory
             )
             loadDiary()
         } else {
-            _state.value = UiState(appearance = appearance)
+            _state.value = UiState(appearance = appearance, aiMessages = aiHistory)
         }
         // Тихая проверка обновлений при запуске.
         viewModelScope.launch {
@@ -669,6 +677,10 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    fun setAiThinking(level: String) = updateAppearance {
+        it.copy(aiThinking = normalizeThinkingLevel(level))
+    }
+
     fun setAiSettings(apiKey: String, baseUrl: String, model: String) = updateAppearance {
         it.copy(
             aiApiKey = apiKey.trim(),
@@ -677,8 +689,67 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    private fun updateAiMessages(transform: (List<AiMessage>) -> List<AiMessage>) {
+        val next = transform(_state.value.aiMessages).takeLast(AiChatStore.MAX_STORED_MESSAGES)
+        aiChatStore.save(next)
+        _state.update { it.copy(aiMessages = next) }
+    }
+
+    fun deleteAiMessage(index: Int) {
+        val current = _state.value.aiMessages
+        if (index !in current.indices) return
+        updateAiMessages { list -> list.filterIndexed { i, _ -> i != index } }
+    }
+
     fun clearAiMessages() {
-        _state.update { it.copy(aiMessages = emptyList(), aiError = null) }
+        aiChatStore.save(emptyList())
+        _state.update {
+            it.copy(
+                aiMessages = emptyList(),
+                aiError = null,
+                aiConfirmTitle = null,
+                aiConfirmText = null,
+                aiPendingAction = null
+            )
+        }
+    }
+
+    /** Запрос очистки истории из чата — с диалогом подтверждения. */
+    fun requestClearAiHistory() {
+        _state.update {
+            it.copy(
+                aiConfirmTitle = "Очистить историю чата?",
+                aiConfirmText = "Вся переписка с ИИ-помощником будет удалена без возможности восстановления.",
+                aiPendingAction = "{\"name\":\"clear_ai_history\",\"args\":{}}"
+            )
+        }
+    }
+
+    fun cancelAiAction() {
+        _state.update { it.copy(aiConfirmTitle = null, aiConfirmText = null, aiPendingAction = null) }
+    }
+
+    fun confirmAiAction() {
+        val raw = _state.value.aiPendingAction ?: return
+        _state.update { it.copy(aiConfirmTitle = null, aiConfirmText = null, aiPendingAction = null) }
+        val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return
+        val call = AiActionCall(obj.optString("name"), obj.optJSONObject("args") ?: JSONObject())
+        val result = when (call.name) {
+            "clear_ai_history" -> {
+                clearAiMessages()
+                "История чата очищена"
+            }
+            "logout" -> {
+                logout()
+                "Вы вышли из дневника"
+            }
+            "reset_appearance" -> {
+                resetAdvancedAppearance()
+                "Расширенные настройки сброшены"
+            }
+            else -> "Действие не выполнено"
+        }
+        Toast.makeText(getApplication(), result, Toast.LENGTH_SHORT).show()
     }
 
     private fun normalizeAiUrl(base: String): String {
@@ -721,14 +792,267 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         return sb.toString()
     }
 
-    private fun shortDayName(date: LocalDate): String = when (date.dayOfWeek) {
-        java.time.DayOfWeek.MONDAY -> "понедельник"
-        java.time.DayOfWeek.TUESDAY -> "вторник"
-        java.time.DayOfWeek.WEDNESDAY -> "среда"
-        java.time.DayOfWeek.THURSDAY -> "четверг"
-        java.time.DayOfWeek.FRIDAY -> "пятница"
-        java.time.DayOfWeek.SATURDAY -> "суббота"
-        java.time.DayOfWeek.SUNDAY -> "воскресенье"
+    private fun onOffLabel(value: Boolean): String = if (value) "вкл" else "выкл"
+
+    private fun aiSystemPrompt(): String {
+        val s = _state.value
+        val a = s.appearance
+        val tabName = when (s.tab) {
+            0 -> "Дневник"
+            1 -> "Оценки"
+            2 -> "Профиль"
+            else -> "Настройки"
+        }
+        val sb = StringBuilder()
+        sb.appendLine("Ты — встроенный ИИ-помощник и инструктор Android-дневника ученика «weer diary». Отвечай кратко, по-русски и по делу.")
+        sb.appendLine("Ты умеешь управлять приложением: открывать экраны и менять настройки. Если просят что-то сделать в приложении — выполни это действием, а не только словами. Если спрашивают, где что находится, — называй точные экраны и разделы.")
+        sb.appendLine()
+        sb.appendLine("Устройство приложения:")
+        sb.appendLine("- Нижний док (до 4 иконок): вкладки «Дневник», «Оценки», «Профиль», «Настройки», а также «Поиск» и «Заметка дня».")
+        sb.appendLine("- «Дневник»: расписание по дням и неделям, оценки за день, домашка (отметки «выполнено»/«делаю»), заметка дня, поиск по датам и предметам, свёрнутая панель шапки.")
+        sb.appendLine("- «Оценки»: сводка оценок по предметам и учебным периодам.")
+        sb.appendLine("- «Профиль»: ученик и класс, смена профиля, диагностика, выход из аккаунта.")
+        sb.appendLine("- «Настройки»: Оформление (палитра, обои, тема, дизайн Miuix/Glasmio, размытие, карточки, док), Учёба и отклик (сокращённые уроки, вибрация), ИИ-помощник (ключ, адрес API, модель, очистка чата), Уведомления и напоминания, Резервная копия (экспорт/импорт), Обновления, Расширенные настройки.")
+        sb.appendLine("- Плавающая кнопка ИИ перетаскивается пальцем; в чате рядом с полем ввода есть выбор уровня мышления, у каждого сообщения — удаление, внизу — «Очистить чат».")
+        sb.appendLine()
+        sb.appendLine("Как выполнять действия: добавь в самый конец ответа блок строго такого вида (тег actions, внутри JSON-массив):")
+        sb.appendLine("```actions")
+        sb.appendLine("[{\"name\":\"open_tab\",\"args\":{\"tab\":\"settings\"}}]")
+        sb.appendLine("```")
+        sb.appendLine("Обычный текст пиши до блока. В одном блоке можно до 4 действий. Не выдумывай действий, которых нет в списке. Не пиши, что действие выполнено, если не добавил его в блок.")
+        sb.appendLine("Действия с пометкой «ТРЕБУЕТ ПОДТВЕРЖДЕНИЯ» (очистка истории чата, выход из аккаунта, сброс оформления) выполняются только после диалога подтверждения — предупреди пользователя. Остальные действия выполняются сразу; экран откроется, когда пользователь закроет чат.")
+        sb.appendLine("Безопасность: API-ключ, адрес и модель API, пароль и сессия дневника — секреты. Ты их не видишь, не показываешь и не меняешь. Если просят изменить или назвать ключ/пароль — вежливо откажи и подскажи сделать это вручную (ключ, адрес и модель: Настройки → ИИ-помощник или форма «Ключ» в чате; вход в дневник — на экране входа). Никогда не выводи секреты в переписку.")
+        sb.appendLine()
+        sb.appendLine(AiAgent.toolDocs)
+        sb.appendLine()
+        sb.appendLine("Текущее состояние приложения:")
+        sb.appendLine("- Открыт экран: «$tabName»; выбранная дата: ${s.selectedDate}.")
+        sb.appendLine("- Дизайн: ${if (a.designMode == "glasmio") "Glasmio" else "Miuix"}; тема: ${a.themeMode}; палитра: ${a.palette}; акцент: ${a.accent}; обои: ${a.wallpaper}.")
+        sb.appendLine("- Шапка: ${a.headerSize}; плотность карточек: ${a.cardDensity}; компактный режим: ${onOffLabel(a.compactMode)}; быстрый режим: ${onOffLabel(a.quickMode)}.")
+        sb.appendLine("- Масштаб интерфейса: ${a.uiScale}; шрифт: ${a.fontScale}; размытие: ${a.blurStrength}; затемнение шапки: ${a.headerScrim}; скругление карточек: ${a.cardCorner}.")
+        sb.appendLine("- Стеклянные карточки: ${onOffLabel(a.cardBlurEnabled)}; подписи дока: ${onOffLabel(a.dockLabels)}; анимации: ${onOffLabel(a.animations)}; состав дока: ${a.dockItems}.")
+        sb.appendLine("- Вибрация: ${onOffLabel(a.hapticsEnabled)} (сила ${a.hapticStrength}); сокращённые уроки: ${onOffLabel(a.shortenedLessons)}; напоминания: ${onOffLabel(a.remindersEnabled)}.")
+        sb.appendLine("- ИИ-помощник включён: ${onOffLabel(a.aiEnabled)}; уровень мышления: ${thinkingLevelTitle(a.aiThinking)}.")
+        sb.appendLine()
+        sb.appendLine("Данные дневника (только для справки, без секретов):")
+        sb.append(aiContext())
+        return sb.toString()
+    }
+
+    private fun handleAiAnswer(answer: String) {
+        val (visible, calls) = AiAgent.extractActions(answer)
+        val notes = ArrayList<String>()
+        var confirmTitle: String? = null
+        var confirmText: String? = null
+        var pendingRaw: String? = null
+        calls.take(4).forEach { call ->
+            val confirm = AiAgent.confirmInfo(call)
+            if (confirm != null) {
+                if (pendingRaw == null) {
+                    pendingRaw = JSONObject().put("name", call.name).put("args", call.args).toString()
+                    confirmTitle = confirm.first
+                    confirmText = confirm.second
+                }
+            } else {
+                notes.add(runAiAction(call))
+            }
+        }
+        val text = buildString {
+            if (visible.isNotBlank()) append(visible.trim())
+            if (notes.isNotEmpty()) {
+                if (isNotEmpty()) append("\n\n")
+                append(notes.joinToString("\n"))
+            }
+            if (pendingRaw != null) {
+                if (isNotEmpty()) append("\n\n")
+                append("Подтвердите действие в диалоге.")
+            }
+            if (isEmpty()) append("Готово.")
+        }
+        updateAiMessages { it + AiMessage("assistant", text.take(AiChatStore.MAX_MESSAGE_CHARS)) }
+        _state.update {
+            it.copy(
+                aiBusy = false,
+                aiError = null,
+                aiConfirmTitle = confirmTitle ?: it.aiConfirmTitle,
+                aiConfirmText = confirmText ?: it.aiConfirmText,
+                aiPendingAction = pendingRaw ?: it.aiPendingAction
+            )
+        }
+    }
+
+    private fun runAiAction(call: AiActionCall): String {
+        return try {
+            when (call.name) {
+                "open_tab" -> {
+                    val tab = call.str("tab")?.lowercase(Locale.ROOT) ?: "diary"
+                    val index = when (tab) {
+                        "diary", "дневник", "0" -> 0
+                        "marks", "оценки", "1" -> 1
+                        "profile", "профиль", "2" -> 2
+                        "settings", "настройки", "3" -> 3
+                        else -> -1
+                    }
+                    if (index < 0) return "Не удалось открыть экран: $tab"
+                    if (_state.value.searchOpen) closeSearch()
+                    selectTab(index)
+                    val name = when (index) {
+                        0 -> "Дневник"
+                        1 -> "Оценки"
+                        2 -> "Профиль"
+                        else -> "Настройки"
+                    }
+                    "✓ Открыл экран «$name»"
+                }
+                "go_today" -> {
+                    selectTab(0)
+                    goToday()
+                    "✓ Открыл сегодняшний день"
+                }
+                "select_date" -> {
+                    val rawDate = call.str("date") ?: return "Не указана дата"
+                    val date = runCatching { LocalDate.parse(rawDate) }.getOrNull()
+                        ?: return "Неверный формат даты: $rawDate"
+                    selectTab(0)
+                    selectDate(date)
+                    "✓ Открыл дату $date"
+                }
+                "set_theme_mode" -> {
+                    val mode = call.str("mode")?.lowercase(Locale.ROOT)
+                    if (mode !in setOf("system", "light", "dark", "oled")) return "Неизвестная тема: $mode"
+                    setThemeMode(mode!!)
+                    "✓ Тема оформления изменена"
+                }
+                "set_palette" -> {
+                    val id = call.str("palette")?.lowercase(Locale.ROOT)
+                    if (id !in setOf("dynamic", "blue", "violet", "green", "orange", "rose", "mono")) {
+                        return "Неизвестная палитра: $id"
+                    }
+                    setPalette(id!!)
+                    "✓ Палитра изменена"
+                }
+                "set_accent" -> {
+                    val id = call.str("accent")?.lowercase(Locale.ROOT)
+                    if (id !in setOf("auto", "blue", "violet", "green", "orange", "rose", "teal")) {
+                        return "Неизвестный акцент: $id"
+                    }
+                    setAccent(id!!)
+                    "✓ Акцентный цвет изменён"
+                }
+                "set_wallpaper" -> {
+                    val id = call.str("wallpaper")?.lowercase(Locale.ROOT)
+                    if (id !in setOf("default", "aurora", "sunset", "ocean", "forest", "lavender", "graphite")) {
+                        return "Неизвестные обои: $id"
+                    }
+                    setWallpaper(id!!)
+                    "✓ Обои изменены"
+                }
+                "set_design_mode" -> {
+                    val mode = call.str("mode")?.lowercase(Locale.ROOT)
+                    if (mode !in setOf("miuix", "glasmio")) return "Неизвестный дизайн: $mode"
+                    setDesignMode(mode!!)
+                    "✓ Дизайн переключён"
+                }
+                "set_header_size" -> {
+                    val size = call.str("size")?.lowercase(Locale.ROOT)
+                    if (size !in setOf("small", "normal", "large")) return "Неизвестный размер шапки: $size"
+                    setHeaderSize(size!!)
+                    "✓ Размер шапки изменён"
+                }
+                "set_card_density" -> {
+                    val density = call.str("density")?.lowercase(Locale.ROOT)
+                    if (density !in setOf("compact", "normal", "spacious")) return "Неизвестная плотность карточек: $density"
+                    setCardDensity(density!!)
+                    "✓ Плотность карточек изменена"
+                }
+                "set_ui_scale" -> {
+                    val v = call.floatOrNull() ?: return "Не указан масштаб"
+                    setUiScale(v)
+                    "✓ Масштаб интерфейса изменён"
+                }
+                "set_font_scale" -> {
+                    val v = call.floatOrNull() ?: return "Не указан размер шрифта"
+                    setFontScale(v)
+                    "✓ Размер шрифта изменён"
+                }
+                "set_blur_strength" -> {
+                    val v = call.floatOrNull() ?: return "Не указана сила размытия"
+                    setBlurStrength(v)
+                    "✓ Сила размытия изменена"
+                }
+                "set_header_scrim" -> {
+                    val v = call.floatOrNull() ?: return "Не указано затемнение шапки"
+                    setHeaderScrim(v)
+                    "✓ Затемнение шапки изменено"
+                }
+                "set_card_corner" -> {
+                    val v = call.floatOrNull() ?: return "Не указано скругление карточек"
+                    setCardCorner(v)
+                    "✓ Скругление карточек изменено"
+                }
+                "set_compact_mode" -> {
+                    val enabled = call.boolOrNull() ?: return "Не указано значение"
+                    setCompactMode(enabled)
+                    "✓ Компактный режим: ${onOffLabel(enabled)}"
+                }
+                "set_quick_mode" -> {
+                    val enabled = call.boolOrNull() ?: return "Не указано значение"
+                    setQuickMode(enabled)
+                    "✓ Быстрый режим: ${onOffLabel(enabled)}"
+                }
+                "set_animations" -> {
+                    val enabled = call.boolOrNull() ?: return "Не указано значение"
+                    setAnimations(enabled)
+                    "✓ Анимации: ${onOffLabel(enabled)}"
+                }
+                "set_haptics" -> {
+                    val enabled = call.boolOrNull() ?: return "Не указано значение"
+                    setHapticsEnabled(enabled)
+                    "✓ Вибрация: ${onOffLabel(enabled)}"
+                }
+                "set_dock_labels" -> {
+                    val enabled = call.boolOrNull() ?: return "Не указано значение"
+                    setDockLabels(enabled)
+                    "✓ Подписи дока: ${onOffLabel(enabled)}"
+                }
+                "set_shortened_lessons" -> {
+                    val enabled = call.boolOrNull() ?: return "Не указано значение"
+                    setShortenedLessons(enabled)
+                    "✓ Сокращённые уроки: ${onOffLabel(enabled)}"
+                }
+                "set_reminders" -> {
+                    val enabled = call.boolOrNull() ?: return "Не указано значение"
+                    setRemindersEnabled(enabled)
+                    "✓ Напоминания: ${onOffLabel(enabled)}"
+                }
+                "set_card_blur" -> {
+                    val enabled = call.boolOrNull() ?: return "Не указано значение"
+                    setCardBlurEnabled(enabled)
+                    "✓ Стеклянные карточки: ${onOffLabel(enabled)}"
+                }
+                "set_dock_items" -> {
+                    val items = call.strList("items")
+                    if (items.isEmpty()) return "Не указан состав дока"
+                    setDockItems(items)
+                    "✓ Состав дока изменён"
+                }
+                "set_ai_enabled" -> {
+                    val enabled = call.boolOrNull() ?: return "Не указано значение"
+                    setAiEnabled(enabled)
+                    "✓ ИИ-помощник: ${onOffLabel(enabled)}"
+                }
+                "set_ai_thinking" -> {
+                    val level = normalizeThinkingLevel(call.str("level"))
+                    setAiThinking(level)
+                    "✓ Уровень мышления: ${thinkingLevelTitle(level)}"
+                }
+                "reset_appearance", "clear_ai_history", "logout" ->
+                    "Это действие требует подтверждения"
+                else -> "Неизвестное действие: ${call.name}"
+            }
+        } catch (e: Exception) {
+            "Не удалось выполнить ${call.name}: ${e.message ?: "ошибка"}"
+        }
     }
 
     fun sendAiMessage(raw: String) {
@@ -740,24 +1064,17 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(aiError = "Сначала укажите API-ключ") }
             return
         }
-        val userMsg = AiMessage("user", text)
-        _state.update {
-            it.copy(
-                aiMessages = it.aiMessages + userMsg,
-                aiBusy = true,
-                aiError = null
-            )
-        }
-        val history = _state.value.aiMessages
+        val userMsg = AiMessage("user", text.take(AiChatStore.MAX_MESSAGE_CHARS))
+        updateAiMessages { it + userMsg }
+        _state.update { it.copy(aiBusy = true, aiError = null) }
+        val history = _state.value.aiMessages.takeLast(AiChatStore.MAX_CONTEXT_MESSAGES)
         val url = normalizeAiUrl(settings.aiBaseUrl)
         val model = settings.aiModel.trim().ifBlank { "gpt-4o-mini" }
+        val thinking = normalizeThinkingLevel(settings.aiThinking)
         viewModelScope.launch {
             try {
                 val answer = withContext(Dispatchers.IO) {
-                    val system = "Ты — ИИ-помощник внутри Android-дневника ученика «weer diary». " +
-                        "Помогай с домашними заданиями, объясняй темы простыми словами, помогай найти даты и уроки " +
-                        "в дневнике, отвечай на вопросы о приложении и просто общайся. Отвечай кратко и по-русски.\n\n" +
-                        "Данные дневника (только для справки):\n" + aiContext()
+                    val system = aiSystemPrompt()
                     val messages = JSONArray()
                     messages.put(JSONObject().put("role", "system").put("content", system))
                     history.forEach { m ->
@@ -767,43 +1084,62 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                         .put("model", model)
                         .put("messages", messages)
                         .put("temperature", 0.5)
-                        .toString()
+                        .put("reasoning_effort", thinking)
                     val client = OkHttpClient.Builder()
                         .connectTimeout(25, TimeUnit.SECONDS)
                         .readTimeout(90, TimeUnit.SECONDS)
                         .writeTimeout(30, TimeUnit.SECONDS)
                         .build()
-                    val request = Request.Builder()
-                        .url(url)
-                        .header("Authorization", "Bearer $key")
-                        .header("Accept", "application/json")
-                        .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                        .build()
-                    client.newCall(request).execute().use { response ->
-                        val rawBody = response.body?.string().orEmpty()
-                        if (!response.isSuccessful) {
-                            val detail = runCatching {
-                                JSONObject(rawBody).optJSONObject("error")?.optString("message")
-                            }.getOrNull()
-                            throw IllegalStateException(
-                                "Ошибка API ${response.code}" + (detail?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
-                            )
+                    fun post(payload: JSONObject): Pair<Int, String> {
+                        val request = Request.Builder()
+                            .url(url)
+                            .header("Authorization", "Bearer $key")
+                            .header("Accept", "application/json")
+                            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                            .build()
+                        client.newCall(request).execute().use { response ->
+                            return response.code to response.body?.string().orEmpty()
                         }
-                        val json = JSONObject(rawBody)
-                        val choices = json.optJSONArray("choices")
-                        val content = choices?.optJSONObject(0)
-                            ?.optJSONObject("message")?.optString("content")
-                            ?.takeIf { it.isNotBlank() }
-                        content ?: throw IllegalStateException("Пустой ответ модели")
                     }
+                    var payload = body
+                    var result = post(payload)
+                    var attempts = 0
+                    // Некоторые модели/провайдеры не принимают reasoning_effort или temperature —
+                    // повторяем запрос без неподдерживаемого параметра.
+                    while (result.first == 400 && attempts < 2) {
+                        val lower = result.second.lowercase(Locale.ROOT)
+                        var changed = false
+                        if (payload.has("reasoning_effort") &&
+                            (lower.contains("reasoning_effort") || lower.contains("reasoning effort"))
+                        ) {
+                            payload.remove("reasoning_effort")
+                            changed = true
+                        }
+                        if (payload.has("temperature") && lower.contains("temperature")) {
+                            payload.remove("temperature")
+                            changed = true
+                        }
+                        if (!changed) break
+                        attempts++
+                        result = post(payload)
+                    }
+                    val code = result.first
+                    val rawBody = result.second
+                    if (code !in 200..299) {
+                        val detail = runCatching {
+                            JSONObject(rawBody).optJSONObject("error")?.optString("message")
+                        }.getOrNull()
+                        throw IllegalStateException(
+                            "Ошибка API $code" + (detail?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
+                        )
+                    }
+                    val json = JSONObject(rawBody)
+                    val content = json.optJSONArray("choices")?.optJSONObject(0)
+                        ?.optJSONObject("message")?.optString("content")
+                        ?.takeIf { it.isNotBlank() }
+                    content ?: throw IllegalStateException("Пустой ответ модели")
                 }
-                _state.update {
-                    it.copy(
-                        aiMessages = it.aiMessages + AiMessage("assistant", answer.trim()),
-                        aiBusy = false,
-                        aiError = null
-                    )
-                }
+                handleAiAnswer(answer)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1423,7 +1759,8 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState(
                 loggedIn = false,
                 loginMessage = message,
-                appearance = appearance
+                appearance = appearance,
+                aiMessages = _state.value.aiMessages
             )
             syncBackground(getApplication<Application>())
         }

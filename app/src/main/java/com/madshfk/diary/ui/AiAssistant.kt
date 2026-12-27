@@ -1,5 +1,6 @@
 package com.madshfk.diary.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -46,6 +48,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -68,6 +71,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -75,6 +80,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -86,31 +93,50 @@ import androidx.compose.ui.unit.dp
 import com.kyant.capsule.ContinuousRoundedRectangle
 import com.madshfk.diary.DiaryViewModel
 import com.madshfk.diary.UiState
+import com.madshfk.diary.normalizeThinkingLevel
+import com.madshfk.diary.thinkingLevelTitle
 import io.github.neoruaa.glasmio.glass.GlassSurface
 import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.ListPopupDefaults
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.glass
+import top.yukonga.miuix.kmp.material.GlassColorBlendMode
+import top.yukonga.miuix.kmp.material.GlassColorLayer
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassMaterial
+import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.window.WindowListPopup
 import kotlin.math.roundToInt
 
 /**
  * Плавающая кнопка ИИ-помощника (перетаскивается пальцем, позиция запоминается)
  * и полноэкранный чат в духе Expressive Keyboard: крупный заголовок, круглая
  * кнопка закрытия, подсказки-чипы, пузыри сообщений и капсульная строка ввода.
+ * В Miuix-режиме фон чата — полупрозрачное стекло с лёгким размытием приложения
+ * под ним (backdrop приходит из MainScreen); в Glasmio — стеклянная панель.
  * Если ИИ выключен в настройках, ничего не показывается.
  */
 @Composable
 fun AiAssistantHost(
     state: UiState,
     vm: DiaryViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backdrop: Backdrop? = null
 ) {
     val appearance = state.appearance
     if (!appearance.aiEnabled) return
@@ -276,8 +302,39 @@ fun AiAssistantHost(
                     panelMode = mode
                 },
                 onClose = ::closePanel,
+                backdrop = backdrop,
                 modifier = Modifier.fillMaxSize()
             )
+        }
+
+        // Подтверждение необратимых действий, запрошенных ИИ (и очистки истории).
+        val confirmTitle = state.aiConfirmTitle
+        if (confirmTitle != null) {
+            WindowDialog(
+                show = true,
+                onDismissRequest = vm::cancelAiAction,
+                title = confirmTitle,
+                summary = state.aiConfirmText,
+                cornerRadius = 24.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = vm::cancelAiAction,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Отмена", style = MiuixTheme.textStyles.button)
+                    }
+                    DiaryButton(
+                        onClick = vm::confirmAiAction,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Подтвердить", style = MiuixTheme.textStyles.button)
+                    }
+                }
+            }
         }
     }
 }
@@ -316,6 +373,35 @@ private fun AiEyes() {
     }
 }
 
+/**
+ * Фон окна переписки в Miuix: полупрозрачное стекло с лёгким размытием приложения под ним.
+ * В быстром режиме или без поддержки шейдеров — просто мягкая полупрозрачная подложка.
+ */
+@Composable
+private fun chatBackgroundModifier(backdrop: Backdrop?): Modifier {
+    val appearance = LocalAppearance.current
+    val base = MiuixTheme.colorScheme.background
+    val canBlur = backdrop != null && !appearance.quickMode && isRuntimeShaderSupported()
+    if (canBlur && backdrop != null) {
+        val dark = LocalIsDarkTheme.current
+        val strength = appearance.blurStrength.coerceIn(0f, 1f)
+        return Modifier.glass(
+            backdrop = backdrop,
+            shape = GlassShape(0.dp),
+            style = GlassDefaults.style(dark),
+            material = GlassMaterial(
+                blurRadius = (8f + 10f * strength).dp,
+                first = GlassColorLayer(
+                    color = base.copy(alpha = if (dark) 0.80f else 0.82f),
+                    mode = GlassColorBlendMode.SrcOver
+                )
+            ),
+            shading = false
+        )
+    }
+    return Modifier.background(base.copy(alpha = if (backdrop == null) 1f else 0.96f))
+}
+
 @Composable
 private fun AiFullscreen(
     state: UiState,
@@ -323,6 +409,7 @@ private fun AiFullscreen(
     mode: String,
     onChangeMode: (String) -> Unit,
     onClose: () -> Unit,
+    backdrop: Backdrop?,
     modifier: Modifier = Modifier
 ) {
     val glass = useGlasmioGlass(LocalAppearance.current)
@@ -359,9 +446,10 @@ private fun AiFullscreen(
             }
         }
     } else {
-        Surface(
-            modifier = modifier.fillMaxSize(),
-            color = MiuixTheme.colorScheme.background
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .then(chatBackgroundModifier(backdrop))
         ) {
             Box(
                 modifier = Modifier
@@ -407,7 +495,7 @@ private fun AiScreenBody(
                 )
                 Text(
                     text = if (mode == "key") "Подключите свой API"
-                    else "Ваш API · ${state.appearance.aiModel}",
+                    else "Ваш API · ${state.appearance.aiModel} · ${thinkingLevelTitle(state.appearance.aiThinking)}",
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
@@ -463,6 +551,7 @@ private fun AiKeyForm(
     var baseUrl by remember(appearance.aiBaseUrl) { mutableStateOf(appearance.aiBaseUrl) }
     var model by remember(appearance.aiModel) { mutableStateOf(appearance.aiModel) }
     var showError by remember { mutableStateOf(false) }
+    var showGuide by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -521,25 +610,29 @@ private fun AiKeyForm(
                 color = MiuixTheme.colorScheme.error
             )
         }
-        Button(
-            onClick = {
-                if (key.isBlank()) {
-                    showError = true
-                } else {
-                    vm.setAiSettings(key, baseUrl, model)
-                    onSaved()
-                }
-            },
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 16.dp,
-            minHeight = 48.dp,
-            colors = ButtonDefaults.buttonColorsPrimary()
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "Сохранить и начать",
-                style = MiuixTheme.textStyles.button,
-                color = MiuixTheme.colorScheme.onPrimary
-            )
+            OutlinedButton(
+                onClick = { showGuide = true },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Инструкция", style = MiuixTheme.textStyles.button)
+            }
+            DiaryButton(
+                onClick = {
+                    if (key.isBlank()) {
+                        showError = true
+                    } else {
+                        vm.setAiSettings(key, baseUrl, model)
+                        onSaved()
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Сохранить", style = MiuixTheme.textStyles.button)
+            }
         }
         state.aiError?.let { err ->
             Text(
@@ -549,6 +642,140 @@ private fun AiKeyForm(
             )
         }
         Spacer(Modifier.height(12.dp))
+    }
+    AiInstructionDialog(
+        show = showGuide,
+        currentUrl = baseUrl,
+        onDismiss = { showGuide = false },
+        onApply = { url, mdl ->
+            baseUrl = url
+            model = mdl
+        }
+    )
+}
+
+@Composable
+private fun DeleteMessageButton(onClick: () -> Unit) {
+    val tap = rememberTapHaptic()
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .clickable(interactionSource = interaction, indication = null) {
+                tap()
+                onClick()
+            }
+            .semantics {
+                role = Role.Button
+                contentDescription = "Удалить сообщение"
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.Close,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.onSurfaceContainerVariant.copy(alpha = 0.65f),
+            modifier = Modifier.size(14.dp)
+        )
+    }
+}
+
+@Composable
+private fun ThinkingLevelButton(
+    level: String,
+    glass: Boolean,
+    onSelect: (String) -> Unit
+) {
+    val tap = rememberTapHaptic()
+    var show by remember { mutableStateOf(false) }
+    val options = listOf(
+        Triple("low", "Низкий", "Быстрее и короче"),
+        Triple("medium", "Средний", "Баланс скорости и глубины"),
+        Triple("high", "Высокий", "Глубже и дольше")
+    )
+    val current = normalizeThinkingLevel(level)
+    val short = when (current) {
+        "low" -> "Низ"
+        "high" -> "Выс"
+        else -> "Сред"
+    }
+    val open = {
+        tap()
+        show = true
+    }
+    val content: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "✦",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = short,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1
+            )
+        }
+    }
+    Box(contentAlignment = Alignment.Center) {
+        if (glass) {
+            GlassSurface(
+                modifier = Modifier.size(48.dp),
+                shape = CircleShape,
+                material = NavigationGlassMaterial.RegularMedium,
+                onClick = open,
+                contentAlignment = Alignment.Center
+            ) {
+                content()
+            }
+        } else {
+            val interaction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.secondaryContainer)
+                    .clickable(interactionSource = interaction, indication = null) { open() }
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Уровень мышления: ${thinkingLevelTitle(current)}"
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                content()
+            }
+        }
+        WindowListPopup(
+            show = show,
+            popupPositionProvider = ListPopupDefaults.dropdownPositionProvider(verticalMargin = 8.dp),
+            alignment = PopupPositionProvider.Align.Start,
+            enableWindowDim = true,
+            onDismissRequest = { show = false }
+        ) {
+            ListPopupColumn {
+                options.forEachIndexed { index, (value, title, summary) ->
+                    val selected = current == value
+                    DropdownImpl(
+                        item = DropdownItem(
+                            text = title,
+                            summary = summary,
+                            selected = selected
+                        ),
+                        optionSize = options.size,
+                        isSelected = selected,
+                        index = index,
+                        onSelectedIndexChange = {
+                            tap()
+                            onSelect(value)
+                            show = false
+                        }
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -566,6 +793,7 @@ private fun AiChat(
     val totalItems = messages.size + (if (state.aiBusy) 1 else 0) + (if (state.aiError != null) 1 else 0)
     val canSend = input.isNotBlank() && !state.aiBusy
     val glass = useGlasmioGlass(LocalAppearance.current)
+    val tap = rememberTapHaptic()
 
     fun send() {
         if (input.isNotBlank() && !state.aiBusy) {
@@ -648,7 +876,7 @@ private fun AiChat(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Спросите про домашнее задание, уроки, даты или просто пообщайтесь.",
+                    text = "Спросите про уроки и домашку, попросите открыть нужный экран или изменить настройки.",
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
                     textAlign = TextAlign.Center
@@ -661,7 +889,8 @@ private fun AiChat(
                 ) {
                     listOf(
                         "Что задано на завтра?",
-                        "Кратко объясни новую тему",
+                        "Где включить тёмную тему?",
+                        "Открой настройки",
                         "Составь план подготовки"
                     ).forEach { prompt ->
                         DiaryFilterChip(
@@ -683,15 +912,20 @@ private fun AiChat(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                itemsIndexed(messages) { _, msg ->
+                itemsIndexed(messages) { index, msg ->
                     val user = msg.role == "user"
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = if (user) Arrangement.End else Arrangement.Start
+                        horizontalArrangement = if (user) Arrangement.End else Arrangement.Start,
+                        verticalAlignment = Alignment.Bottom
                     ) {
+                        if (user) {
+                            DeleteMessageButton(onClick = { vm.deleteAiMessage(index) })
+                            Spacer(Modifier.width(2.dp))
+                        }
                         Box(
                             modifier = Modifier
-                                .widthIn(max = 300.dp)
+                                .widthIn(max = 290.dp)
                                 .clip(
                                     if (user) RoundedCornerShape(22.dp, 22.dp, 8.dp, 22.dp)
                                     else RoundedCornerShape(22.dp, 22.dp, 22.dp, 8.dp)
@@ -708,6 +942,10 @@ private fun AiChat(
                                 color = if (user) MiuixTheme.colorScheme.onPrimary
                                 else MiuixTheme.colorScheme.onSecondaryContainer
                             )
+                        }
+                        if (!user) {
+                            Spacer(Modifier.width(2.dp))
+                            DeleteMessageButton(onClick = { vm.deleteAiMessage(index) })
                         }
                     }
                 }
@@ -752,7 +990,7 @@ private fun AiChat(
             ) {
                 DiaryFilterChip(
                     selected = false,
-                    onClick = vm::clearAiMessages,
+                    onClick = vm::requestClearAiHistory,
                     label = {
                         Text("Очистить чат", style = MiuixTheme.textStyles.footnote2)
                     }
@@ -762,9 +1000,15 @@ private fun AiChat(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.Bottom
         ) {
+            ThinkingLevelButton(
+                level = state.appearance.aiThinking,
+                glass = glass,
+                onSelect = vm::setAiThinking
+            )
+            Spacer(Modifier.width(8.dp))
             if (glass) {
                 GlassSurface(
                     modifier = Modifier.weight(1f),
@@ -831,7 +1075,7 @@ private fun AiChat(
                     material = NavigationGlassMaterial.RegularMedium,
                     navigationSurfaceColor = if (canSend) MiuixTheme.colorScheme.primary else null,
                     enabled = canSend,
-                    onClick = if (canSend) ({ send() }) else null,
+                    onClick = if (canSend) ({ tap(); send() }) else null,
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -843,7 +1087,10 @@ private fun AiChat(
                 }
             } else {
                 IconButton(
-                    onClick = { send() },
+                    onClick = {
+                        tap()
+                        send()
+                    },
                     enabled = canSend,
                     modifier = Modifier.size(48.dp),
                     backgroundColor = if (canSend) MiuixTheme.colorScheme.primary
@@ -859,6 +1106,235 @@ private fun AiChat(
                         else MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
                 }
+            }
+        }
+    }
+}
+
+// ---- Инструкция по настройке API ----
+
+private data class AiGuide(
+    val id: String,
+    val title: String,
+    val keySteps: String,
+    val apiUrl: String,
+    val model: String,
+    val modelNote: String
+)
+
+private val aiGuides = listOf(
+    AiGuide(
+        id = "gemini",
+        title = "Gemini",
+        keySteps = "1) Откройте aistudio.google.com и войдите в Google-аккаунт.\n2) Нажмите «Get API key» → «Create API key».\n3) Скопируйте ключ (начинается на AIza…).",
+        apiUrl = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        model = "gemini-helium",
+        modelNote = "Подойдут также gemini-4-neon, gemini-4-carbon, gemini-3.8-flash."
+    ),
+    AiGuide(
+        id = "openai",
+        title = "OpenAI",
+        keySteps = "1) Откройте platform.openai.com и войдите.\n2) Раздел API keys → «Create new secret key».\n3) Скопируйте ключ (начинается на sk-…): он показывается один раз.",
+        apiUrl = "https://api.openai.com/v1",
+        model = "gpt-4o-mini",
+        modelNote = "Можно указать другую доступную модель, например gpt-4.1-mini."
+    ),
+    AiGuide(
+        id = "openrouter",
+        title = "OpenRouter",
+        keySteps = "1) Откройте openrouter.ai и войдите.\n2) Раздел Keys → «Create key».\n3) Скопируйте ключ (начинается на sk-or-…).",
+        apiUrl = "https://openrouter.ai/api/v1",
+        model = "google/gemini-3.8-flash",
+        modelNote = "ID модели можно скопировать на openrouter.ai/models."
+    ),
+    AiGuide(
+        id = "deepseek",
+        title = "DeepSeek",
+        keySteps = "1) Откройте platform.deepseek.com и войдите.\n2) Раздел API keys → «Create new API key».\n3) Скопируйте ключ (начинается на sk-…).",
+        apiUrl = "https://api.deepseek.com/v1",
+        model = "deepseek-chat",
+        modelNote = "deepseek-reasoner — для более глубоких размышлений (медленнее)."
+    )
+)
+
+@Composable
+private fun GuideStep(number: String, title: String, body: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = number,
+                style = MiuixTheme.textStyles.footnote2,
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.primary
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.body2,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = body,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun GuideCode(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 30.dp, top = 3.dp, bottom = 6.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MiuixTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        SelectionContainer {
+            Text(
+                text = text,
+                style = MiuixTheme.textStyles.footnote1,
+                fontFamily = FontFamily.Monospace,
+                color = MiuixTheme.colorScheme.onSecondaryContainer
+            )
+        }
+    }
+}
+
+/**
+ * Компактное окно с пошаговой инструкцией: где взять ключ, что вписать в адрес и модель,
+ * как проверить. Используется и в форме ввода ключа в чате, и в настройках.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AiInstructionDialog(
+    show: Boolean,
+    currentUrl: String = "",
+    onDismiss: () -> Unit,
+    onApply: ((String, String) -> Unit)? = null
+) {
+    if (!show) return
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val initial = remember(currentUrl) {
+        val u = currentUrl.lowercase()
+        when {
+            "generativelanguage" in u || "gemini" in u -> "gemini"
+            "openrouter" in u -> "openrouter"
+            "deepseek" in u -> "deepseek"
+            "openai.com" in u -> "openai"
+            else -> "gemini"
+        }
+    }
+    var chosen by remember(show, initial) { mutableStateOf(initial) }
+    val guide = aiGuides.firstOrNull { it.id == chosen } ?: aiGuides.first()
+    WindowDialog(
+        show = show,
+        onDismissRequest = onDismiss,
+        title = "Как настроить ИИ",
+        summary = "Ключ, адрес API и модель — по шагам",
+        cornerRadius = 26.dp,
+        maxWidth = 400.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 430.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                aiGuides.forEach { g ->
+                    DiaryFilterChip(
+                        selected = g.id == chosen,
+                        onClick = { chosen = g.id },
+                        label = { Text(g.title, style = MiuixTheme.textStyles.footnote2) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            GuideStep("1", "Получите API-ключ", guide.keySteps)
+            GuideStep(
+                "2",
+                "Вставьте ключ",
+                "В поле «API-ключ» вставьте скопированный ключ. Он хранится только на этом устройстве и не показывается в переписке."
+            )
+            GuideStep("3", "Адрес API", "Впишите этот адрес в поле «Адрес API»:")
+            GuideCode(guide.apiUrl)
+            GuideStep("4", "Модель", "Впишите это название в поле «Модель»:")
+            GuideCode(guide.model)
+            Text(
+                text = guide.modelNote,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                modifier = Modifier.padding(start = 30.dp, bottom = 4.dp)
+            )
+            GuideStep("5", "Сохраните", "Нажмите «Сохранить». После этого окно настроек можно закрыть.")
+            GuideStep(
+                "6",
+                "Проверьте",
+                "Откройте чат с ИИ и спросите «Привет». Пришёл ответ — всё работает. Ошибка 401 — неверный ключ; 404 — проверьте адрес и модель; нет соединения — проверьте интернет."
+            )
+            Spacer(Modifier.height(8.dp))
+            val applyPreset = onApply
+            if (applyPreset != null) {
+                DiaryButton(
+                    onClick = {
+                        applyPreset(guide.apiUrl, guide.model)
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Подставить адрес и модель", style = MiuixTheme.textStyles.button)
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(guide.apiUrl))
+                        Toast.makeText(context, "Адрес скопирован", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Копировать адрес", style = MiuixTheme.textStyles.footnote1)
+                }
+                OutlinedButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(guide.model))
+                        Toast.makeText(context, "Модель скопирована", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Копировать модель", style = MiuixTheme.textStyles.footnote1)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Понятно", style = MiuixTheme.textStyles.button)
             }
         }
     }

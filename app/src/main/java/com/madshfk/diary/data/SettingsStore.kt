@@ -14,6 +14,12 @@ fun parseDockItems(raw: String?): List<String> {
     return if (result.isEmpty()) DEFAULT_DOCK_ITEMS.split(',') else result.toList()
 }
 
+private fun sanitizeAiThinking(value: String?): String = when (value) {
+    "low" -> "low"
+    "high" -> "high"
+    else -> "medium"
+}
+
 data class AppearanceSettings(
     val palette: String = "dynamic",
     val wallpaper: String = "default",
@@ -52,6 +58,7 @@ data class AppearanceSettings(
     val aiApiKey: String = "",
     val aiBaseUrl: String = "https://api.openai.com/v1",
     val aiModel: String = "gpt-4o-mini",
+    val aiThinking: String = "medium", // "low" | "medium" | "high"
     // Нормированная позиция кнопки ИИ (0..1); -1 = не задана, встаёт над доком.
     val aiFabX: Float = -1f,
     val aiFabY: Float = -1f
@@ -97,6 +104,7 @@ class SettingsStore(context: Context) {
             ?.takeIf { it.isNotBlank() } ?: "https://api.openai.com/v1",
         aiModel = prefs.getString("ai_model", "gpt-4o-mini")
             ?.takeIf { it.isNotBlank() } ?: "gpt-4o-mini",
+        aiThinking = sanitizeAiThinking(prefs.getString("ai_thinking", "medium")),
         aiFabX = prefs.getFloat("ai_fab_x", -1f),
         aiFabY = prefs.getFloat("ai_fab_y", -1f)
     )
@@ -137,6 +145,7 @@ class SettingsStore(context: Context) {
             .putString("ai_api_key", settings.aiApiKey)
             .putString("ai_base_url", settings.aiBaseUrl)
             .putString("ai_model", settings.aiModel)
+            .putString("ai_thinking", sanitizeAiThinking(settings.aiThinking))
             .putFloat("ai_fab_x", settings.aiFabX)
             .putFloat("ai_fab_y", settings.aiFabY)
             .apply()

@@ -367,7 +367,8 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
             vm = vm
         )
 
-        if (expanded == null && !state.searchOpen) {
+        // В Glasmio-режиме ИИ-хост живёт внутри GlasmioBackdropHost (нужен его стеклянный контекст).
+        if (glasmio && expanded == null && !state.searchOpen) {
             AiAssistantHost(state = state, vm = vm)
         }
 
@@ -467,6 +468,12 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                     }
 
                     chrome(dockBackdrop)
+
+                    // ИИ-помощник вынесен за пределы layerBackdrop: так его стеклянный фон
+                    // размывает содержимое приложения под собой, а не сам себя.
+                    if (!glasmio && expanded == null && !state.searchOpen) {
+                        AiAssistantHost(state = state, vm = vm, backdrop = dockBackdrop)
+                    }
                 }
             }
         }
