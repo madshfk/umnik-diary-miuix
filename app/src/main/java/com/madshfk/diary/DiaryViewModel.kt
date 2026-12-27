@@ -792,6 +792,16 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         return sb.toString()
     }
 
+    private fun shortDayName(date: LocalDate): String = when (date.dayOfWeek) {
+        java.time.DayOfWeek.MONDAY -> "понедельник"
+        java.time.DayOfWeek.TUESDAY -> "вторник"
+        java.time.DayOfWeek.WEDNESDAY -> "среда"
+        java.time.DayOfWeek.THURSDAY -> "четверг"
+        java.time.DayOfWeek.FRIDAY -> "пятница"
+        java.time.DayOfWeek.SATURDAY -> "суббота"
+        java.time.DayOfWeek.SUNDAY -> "воскресенье"
+    }
+
     private fun onOffLabel(value: Boolean): String = if (value) "вкл" else "выкл"
 
     private fun aiSystemPrompt(): String {
