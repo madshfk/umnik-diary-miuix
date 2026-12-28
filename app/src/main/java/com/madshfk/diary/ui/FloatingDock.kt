@@ -108,8 +108,8 @@ private class BlurredBackdrop(
         }
         val paint = android.graphics.Paint().apply {
             isAntiAlias = true
-            renderEffect = RenderEffect.createBlurEffect(
-                radiusPx, radiusPx, Shader.TileMode.CLAMP
+            setRenderEffect(
+                RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP)
             )
         }.asComposePaint()
         val canvas = drawContext.canvas
