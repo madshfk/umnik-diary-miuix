@@ -1,7 +1,5 @@
 package com.madshfk.diary.ui
 
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -20,12 +18,18 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.asComposePaint
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import io.github.neoruaa.glasmio.core.LocalGlassAppearance
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
 import io.github.neoruaa.glasmio.glass.render.Backdrop as GlasmioBackdrop
@@ -88,7 +92,8 @@ private fun indexForTabId(id: String): Int = when (id) {
  */
 private class BlurredBackdrop(
     private val source: GlasmioBackdrop,
-    private val blurRadiusDp: Float
+    private val blurRadiusDp: Float,
+    private val layer: GraphicsLayer
 ) : GlasmioBackdrop {
     override val isCoordinatesDependent: Boolean
         get() = source.isCoordinatesDependent
@@ -101,26 +106,24 @@ private class BlurredBackdrop(
         coordinates: LayoutCoordinates?,
         layerBlock: (GraphicsLayerScope.() -> Unit)?
     ) {
-        val radiusPx = with(density) { blurRadiusDp.dp.toPx() }
-        if (radiusPx < 0.5f) {
+        val radius = with(density) { blurRadiusDp.dp.toPx() }
+        if (radius < 0.5f) {
             with(source) { drawBackdrop(density, coordinates, layerBlock) }
             return
         }
-        val paint = android.graphics.Paint().apply {
-            isAntiAlias = true
-            setRenderEffect(
-                RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP)
-            )
-        }.asComposePaint()
-        val canvas = drawContext.canvas
         // Небольшой запас вокруг области дока, чтобы размытие не «съедало» край.
-        val pad = radiusPx * 3f
-        canvas.saveLayer(Rect(-pad, -pad, size.width + pad, size.height + pad), paint)
-        try {
-            with(source) { drawBackdrop(density, coordinates, layerBlock) }
-        } finally {
-            canvas.restore()
+        val pad = (radius * 3f).roundToInt().coerceAtLeast(0)
+        val recordedWidth = (size.width.roundToInt() + pad * 2).coerceAtLeast(1)
+        val recordedHeight = (size.height.roundToInt() + pad * 2).coerceAtLeast(1)
+        layer.renderEffect = BlurEffect(radius, radius)
+        layer.translationX = -pad.toFloat()
+        layer.translationY = -pad.toFloat()
+        layer.record(density, layoutDirection, IntSize(recordedWidth, recordedHeight)) {
+            translate(pad.toFloat(), pad.toFloat()) {
+                with(source) { drawBackdrop(density, coordinates, layerBlock) }
+            }
         }
+        drawLayer(layer)
     }
 }
 
@@ -165,9 +168,10 @@ fun FloatingDock(
             )
         }
         val dockBlurStrength = appAppearance.glasmioDockBlur.coerceIn(0f, 1f)
-        val dockBackdrop = remember(baseBackdrop, dockBlurStrength) {
+        val blurLayer = rememberGraphicsLayer()
+        val dockBackdrop = remember(baseBackdrop, dockBlurStrength, blurLayer) {
             if (dockBlurStrength > 0.001f) {
-                BlurredBackdrop(baseBackdrop, dockBlurStrength * 16f)
+                BlurredBackdrop(baseBackdrop, dockBlurStrength * 16f, blurLayer)
             } else {
                 baseBackdrop
             }
