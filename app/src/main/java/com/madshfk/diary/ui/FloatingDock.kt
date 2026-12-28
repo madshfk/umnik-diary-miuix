@@ -20,8 +20,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.asFrameworkPaint
+import androidx.compose.ui.graphics.asComposePaint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -107,14 +106,12 @@ private class BlurredBackdrop(
             with(source) { drawBackdrop(density, coordinates, layerBlock) }
             return
         }
-        val paint = Paint().also { p ->
-            p.asFrameworkPaint().apply {
-                isAntiAlias = true
-                renderEffect = RenderEffect.createBlurEffect(
-                    radiusPx, radiusPx, Shader.TileMode.CLAMP
-                )
-            }
-        }
+        val paint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            renderEffect = RenderEffect.createBlurEffect(
+                radiusPx, radiusPx, Shader.TileMode.CLAMP
+            )
+        }.asComposePaint()
         val canvas = drawContext.canvas
         // Небольшой запас вокруг области дока, чтобы размытие не «съедало» край.
         val pad = radiusPx * 3f
