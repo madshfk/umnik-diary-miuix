@@ -668,6 +668,14 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setCardBlurEnabled(enabled: Boolean) = updateAppearance { it.copy(cardBlurEnabled = enabled) }
 
+    fun setGlasmioDockTransparency(value: Float) = updateAppearance {
+        it.copy(glasmioDockTransparency = value.coerceIn(0f, 1f))
+    }
+
+    fun setGlasmioDockBlur(value: Float) = updateAppearance {
+        it.copy(glasmioDockBlur = value.coerceIn(0f, 1f))
+    }
+
     fun setAiEnabled(enabled: Boolean) = updateAppearance { it.copy(aiEnabled = enabled) }
 
     fun setAiFabPosition(x: Float, y: Float) = updateAppearance {
@@ -1369,7 +1377,9 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             shortenedLessons = false,
             hapticsEnabled = true,
             hapticStrength = 0.5f,
-            cardBlurEnabled = false
+            cardBlurEnabled = false,
+            glasmioDockTransparency = 0.5f,
+            glasmioDockBlur = 0.25f
         )
     }
 

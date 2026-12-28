@@ -54,6 +54,9 @@ data class AppearanceSettings(
     val designMode: String = "miuix", // "miuix" | "glasmio"
     val dockItems: String = DEFAULT_DOCK_ITEMS,
     val cardBlurEnabled: Boolean = false,
+    // 1.3.1: док Glasmio — прозрачность и дополнительное размытие фона под доком
+    val glasmioDockTransparency: Float = 0.5f,
+    val glasmioDockBlur: Float = 0.25f,
     val aiEnabled: Boolean = true,
     val aiApiKey: String = "",
     val aiBaseUrl: String = "https://api.openai.com/v1",
@@ -98,6 +101,8 @@ class SettingsStore(context: Context) {
         designMode = prefs.getString("design_mode", "miuix") ?: "miuix",
         dockItems = parseDockItems(prefs.getString("dock_items", DEFAULT_DOCK_ITEMS)).joinToString(","),
         cardBlurEnabled = prefs.getBoolean("card_blur_enabled", false),
+        glasmioDockTransparency = prefs.getFloat("glasmio_dock_transparency", 0.5f).coerceIn(0f, 1f),
+        glasmioDockBlur = prefs.getFloat("glasmio_dock_blur", 0.25f).coerceIn(0f, 1f),
         aiEnabled = prefs.getBoolean("ai_enabled", true),
         aiApiKey = prefs.getString("ai_api_key", "") ?: "",
         aiBaseUrl = prefs.getString("ai_base_url", "https://api.openai.com/v1")
@@ -141,6 +146,8 @@ class SettingsStore(context: Context) {
             .putString("design_mode", if (settings.designMode == "glasmio") "glasmio" else "miuix")
             .putString("dock_items", parseDockItems(settings.dockItems).joinToString(","))
             .putBoolean("card_blur_enabled", settings.cardBlurEnabled)
+            .putFloat("glasmio_dock_transparency", settings.glasmioDockTransparency.coerceIn(0f, 1f))
+            .putFloat("glasmio_dock_blur", settings.glasmioDockBlur.coerceIn(0f, 1f))
             .putBoolean("ai_enabled", settings.aiEnabled)
             .putString("ai_api_key", settings.aiApiKey)
             .putString("ai_base_url", settings.aiBaseUrl)

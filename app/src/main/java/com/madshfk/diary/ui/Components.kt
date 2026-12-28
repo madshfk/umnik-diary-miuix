@@ -59,6 +59,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.glass
 import top.yukonga.miuix.kmp.material.GlassColorBlendMode
@@ -350,7 +351,7 @@ fun ExpressiveCard(
         else -> MiuixTheme.colorScheme.surfaceContainer
     }
     val cardColor = baseColor.copy(alpha = baseColor.alpha * appearance.cardOpacity.coerceIn(0.55f, 1f))
-    val shape = RoundedCornerShape(radius)
+    val shape = ContinuousRoundedRectangle(radius)
     val backdrop = LocalMiuixBackdrop.current
     val useGlass = glassBlur && appearance.cardBlurEnabled && backdrop != null
     val glassModifier = if (useGlass && backdrop != null) {
@@ -434,18 +435,18 @@ fun AppearItem(
 @Composable
 fun MarkChip(mark: String, modifier: Modifier = Modifier) {
     val (bg, fg) = markColors(mark)
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(bg)
-            .padding(horizontal = 9.dp, vertical = 4.dp)
+    Surface(
+        modifier = modifier,
+        shape = ContinuousRoundedRectangle(10.dp),
+        color = bg
     ) {
         Text(
             text = mark,
             color = fg,
             style = MiuixTheme.textStyles.footnote1,
             fontWeight = FontWeight.Bold,
-            maxLines = 1
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
         )
     }
 }

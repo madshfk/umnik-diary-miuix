@@ -64,6 +64,7 @@ import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.window.WindowBottomSheet
 import top.yukonga.miuix.kmp.basic.Surface
+import com.kyant.capsule.ContinuousRoundedRectangle
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -688,7 +689,7 @@ private fun DayChip(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "dayWeekdayFg"
     )
-    val shape = RoundedCornerShape(16.dp)
+    val shape = ContinuousRoundedRectangle(16.dp)
     Column(
         modifier = modifier
             .padding(horizontal = 2.dp, vertical = if (dense) 1.dp else 5.dp)
@@ -763,38 +764,40 @@ private fun CompactDayChip(
         label = "compactDayFg"
     )
     val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
-    val shape = RoundedCornerShape(20.dp)
-    Column(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .bouncyClickable(pressedScale = 0.88f, onClick = onClick)
-            .clip(shape)
-            .background(bg)
-            .then(
-                if (isToday && !selected) {
-                    Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, shape)
-                } else {
-                    Modifier
+            .bouncyClickable(pressedScale = 0.88f, onClick = onClick),
+        shape = ContinuousRoundedRectangle(20.dp),
+        color = bg,
+        border = if (isToday && !selected) {
+            BorderStroke(1.5.dp, MiuixTheme.colorScheme.primary)
+        } else {
+            null
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = shortWeekday(date.dayOfWeek),
+                style = MiuixTheme.textStyles.footnote2,
+                color = when {
+                    selected -> fg
+                    weekend -> MiuixTheme.colorScheme.error
+                    else -> MiuixTheme.colorScheme.onSurfaceContainerVariant
                 }
             )
-            .padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = shortWeekday(date.dayOfWeek),
-            style = MiuixTheme.textStyles.footnote2,
-            color = when {
-                selected -> fg
-                weekend -> MiuixTheme.colorScheme.error
-                else -> MiuixTheme.colorScheme.onSurfaceContainerVariant
-            }
-        )
-        Text(
-            text = date.dayOfMonth.toString(),
-            style = MiuixTheme.textStyles.title4,
-            fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Normal,
-            color = fg
-        )
+            Text(
+                text = date.dayOfMonth.toString(),
+                style = MiuixTheme.textStyles.title4,
+                fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Normal,
+                color = fg
+            )
+        }
     }
 }
 
@@ -1479,7 +1482,7 @@ private fun CompactFocusCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 modifier = Modifier.onGloballyPositioned { badgeBounds = it.boundsInRoot() },
-                shape = RoundedCornerShape(16.dp),
+                shape = ContinuousRoundedRectangle(16.dp),
                 color = MiuixTheme.colorScheme.primary
             ) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -1542,7 +1545,7 @@ private fun CompactFocusCard(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(4.dp)),
+                    .clip(ContinuousRoundedRectangle(4.dp)),
                 colors = ProgressIndicatorDefaults.progressIndicatorColors(
                     foregroundColor = MiuixTheme.colorScheme.primary,
                     backgroundColor = MiuixTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
@@ -1610,24 +1613,23 @@ private fun CompactLessonRow(
         glassBlur = true
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
+            Surface(
                 modifier = Modifier
                     .onGloballyPositioned { badgeBounds = it.boundsInRoot() }
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (isCurrent) MiuixTheme.colorScheme.primary
-                        else MiuixTheme.colorScheme.primaryContainer
-                    ),
-                contentAlignment = Alignment.Center
+                    .size(30.dp),
+                shape = ContinuousRoundedRectangle(10.dp),
+                color = if (isCurrent) MiuixTheme.colorScheme.primary
+                else MiuixTheme.colorScheme.primaryContainer
             ) {
-                Text(
-                    text = lesson.number?.toString() ?: "•",
-                    style = MiuixTheme.textStyles.footnote1,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isCurrent) MiuixTheme.colorScheme.onPrimary
-                    else MiuixTheme.colorScheme.onPrimaryContainer
-                )
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = lesson.number?.toString() ?: "•",
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isCurrent) MiuixTheme.colorScheme.onPrimary
+                        else MiuixTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -1686,28 +1688,28 @@ private fun DayNoteButton(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "dayNoteButtonFg"
     )
-    val shape = RoundedCornerShape(13.dp)
     val book = remember { MiuixIcons.Symbol.Book.toImageVector() }
-    Box(
+    Surface(
         modifier = Modifier
             .bouncyClickable(pressedScale = 0.9f, onClick = onClick)
-            .size(40.dp)
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.28f), shape)
             .semantics {
                 role = Role.Button
                 contentDescription = if (expanded) "Свернуть заметку дня" else "Заметка дня"
             }
-            .then(modifier),
-        contentAlignment = Alignment.Center
+            .then(modifier)
+            .size(40.dp),
+        shape = ContinuousRoundedRectangle(13.dp),
+        color = bg,
+        border = BorderStroke(1.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.28f))
     ) {
-        Icon(
-            imageVector = book,
-            contentDescription = null,
-            tint = fg,
-            modifier = Modifier.size(19.dp)
-        )
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = book,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(19.dp)
+            )
+        }
     }
 }
 
@@ -1734,23 +1736,24 @@ private fun DayNoteCard(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
-            Box(
+            Surface(
                 modifier = Modifier
                     .bouncyClickable(pressedScale = 0.88f, onClick = onCollapse)
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(10.dp))
                     .semantics {
                         role = Role.Button
                         contentDescription = "Свернуть заметку дня"
                     },
-                contentAlignment = Alignment.Center
+                shape = ContinuousRoundedRectangle(10.dp),
+                color = Color.Transparent
             ) {
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceContainerVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -1908,7 +1911,7 @@ private fun LessonCard(
             ) {
                 Surface(
                     modifier = Modifier.onGloballyPositioned { badgeBounds = it.boundsInRoot() },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = ContinuousRoundedRectangle(14.dp),
                     color = if (isCurrent) MiuixTheme.colorScheme.primary
                     else MiuixTheme.colorScheme.primaryContainer
                 ) {
@@ -1952,7 +1955,7 @@ private fun LessonCard(
                     if (isCurrent) {
                         Spacer(Modifier.width(4.dp))
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = ContinuousRoundedRectangle(8.dp),
                             color = MiuixTheme.colorScheme.primary
                         ) {
                             Text(
@@ -1987,7 +1990,7 @@ private fun LessonCard(
                     Spacer(Modifier.height(6.dp))
                     Surface(
                         color = MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = ContinuousRoundedRectangle(14.dp)
                     ) {
                         Column(
                             Modifier

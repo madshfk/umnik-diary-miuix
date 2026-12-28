@@ -700,6 +700,25 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                 ) {
                     Text("Настроить док")
                 }
+                if (appearance.designMode == "glasmio") {
+                    Spacer(Modifier.height(6.dp))
+                    SettingSliderRow(
+                        title = "Прозрачность дока",
+                        subtitle = "100% — максимально прозрачное стекло, 0% — плотная дымка",
+                        valueText = "${(appearance.glasmioDockTransparency * 100).roundToInt()}%",
+                        value = appearance.glasmioDockTransparency,
+                        range = 0f..1f,
+                        onChange = vm::setGlasmioDockTransparency
+                    )
+                    SettingSliderRow(
+                        title = "Размытие дока",
+                        subtitle = "Дополнительное размытие фона под доком Glasmio",
+                        valueText = "${(appearance.glasmioDockBlur * 100).roundToInt()}%",
+                        value = appearance.glasmioDockBlur,
+                        range = 0f..1f,
+                        onChange = vm::setGlasmioDockBlur
+                    )
+                }
             }
         }
 

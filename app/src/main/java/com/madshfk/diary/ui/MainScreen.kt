@@ -55,6 +55,11 @@ import com.madshfk.diary.DiaryViewModel
 import com.madshfk.diary.UiState
 import com.madshfk.diary.data.parseDockItems
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.glass.LocalControlLensHostBackdrop
+import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop as glasmioLayerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop as rememberGlasmioLayerBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -75,6 +80,9 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
     // so glass lesson cards never sample themselves.
     val cardBackdrop = rememberLayerBackdrop()
     val dockBackdrop = rememberLayerBackdrop()
+    // Glasmio: отдельный backdrop только для обоев, чтобы стеклянные карточки
+    // не сэмплировали сами себя (а док сэмплировал обои + контент вкладки).
+    val glasmioCardBackdrop = rememberGlasmioLayerBackdrop()
     var onlyUnfinished by rememberSaveable { mutableStateOf(false) }
     var headerHeightPx by remember { mutableIntStateOf(0) }
     var diaryTitleHeightPx by remember { mutableIntStateOf(0) }
@@ -387,15 +395,31 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                     .background(MiuixTheme.colorScheme.background)
                     .onSizeChanged { rootHeightPx = it.height },
                 sampledContent = { _ ->
-                    WallpaperBackground(
-                        wallpaperId = appearance.wallpaper,
-                        customVersion = appearance.customWallpaperVersion,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Box(Modifier.fillMaxSize()) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .glasmioLayerBackdrop(glasmioCardBackdrop)
+                        ) {
+                            WallpaperBackground(
+                                wallpaperId = appearance.wallpaper,
+                                customVersion = appearance.customWallpaperVersion,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Box(Modifier.fillMaxSize().then(backTransform)) {
+                            CompositionLocalProvider(
+                                LocalGlassBackdrop provides glasmioCardBackdrop,
+                                LocalBlurBackdrop provides glasmioCardBackdrop,
+                                LocalControlLensHostBackdrop provides glasmioCardBackdrop
+                            ) {
+                                tabContent()
+                            }
+                        }
+                    }
                 },
                 overlayContent = { _ ->
                     Box(Modifier.fillMaxSize().then(backTransform)) {
-                        tabContent()
                         chrome(null)
                     }
                 }

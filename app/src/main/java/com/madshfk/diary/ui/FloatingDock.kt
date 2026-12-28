@@ -1,5 +1,7 @@
 package com.madshfk.diary.ui
 
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -15,8 +18,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.asFrameworkPaint
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import io.github.neoruaa.glasmio.core.LocalGlassAppearance
+import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
+import io.github.neoruaa.glasmio.glass.render.Backdrop as GlasmioBackdrop
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.icons.SfSymbol
 import io.github.neoruaa.glasmio.scaffold.GlasmioAdaptiveNavigationDefaults
@@ -70,6 +83,50 @@ private fun indexForTabId(id: String): Int = when (id) {
     else -> 0
 }
 
+/**
+ * Обёртка над backdrop дока Glasmio, добавляющая дополнительное размытие фона
+ * (RenderEffect на saveLayer) поверх нативного размытия материала.
+ */
+private class BlurredBackdrop(
+    private val source: GlasmioBackdrop,
+    private val blurRadiusDp: Float
+) : GlasmioBackdrop {
+    override val isCoordinatesDependent: Boolean
+        get() = source.isCoordinatesDependent
+
+    override fun observeSourceChanges(observer: () -> Unit): () -> Unit =
+        source.observeSourceChanges(observer)
+
+    override fun DrawScope.drawBackdrop(
+        density: Density,
+        coordinates: LayoutCoordinates?,
+        layerBlock: (GraphicsLayerScope.() -> Unit)?
+    ) {
+        val radiusPx = with(density) { blurRadiusDp.dp.toPx() }
+        if (radiusPx < 0.5f) {
+            with(source) { drawBackdrop(density, coordinates, layerBlock) }
+            return
+        }
+        val paint = Paint().also { p ->
+            p.asFrameworkPaint().apply {
+                isAntiAlias = true
+                renderEffect = RenderEffect.createBlurEffect(
+                    radiusPx, radiusPx, Shader.TileMode.CLAMP
+                )
+            }
+        }
+        val canvas = drawContext.canvas
+        // Небольшой запас вокруг области дока, чтобы размытие не «съедало» край.
+        val pad = radiusPx * 3f
+        canvas.saveLayer(Rect(-pad, -pad, size.width + pad, size.height + pad), paint)
+        try {
+            with(source) { drawBackdrop(density, coordinates, layerBlock) }
+        } finally {
+            canvas.restore()
+        }
+    }
+}
+
 private val mainTabIds = setOf("diary", "marks", "profile", "settings")
 
 /**
@@ -102,6 +159,26 @@ fun FloatingDock(
     }
 
     if (glasmio) {
+        val appAppearance = LocalAppearance.current
+        val baseGlassAppearance = LocalGlassAppearance.current
+        val baseBackdrop = LocalGlassBackdrop.current
+        val dockGlassAppearance = remember(baseGlassAppearance, appAppearance.glasmioDockTransparency) {
+            baseGlassAppearance.copy(
+                glassDiffusion = (1f - appAppearance.glasmioDockTransparency).coerceIn(0f, 1f)
+            )
+        }
+        val dockBlurStrength = appAppearance.glasmioDockBlur.coerceIn(0f, 1f)
+        val dockBackdrop = remember(baseBackdrop, dockBlurStrength) {
+            if (dockBlurStrength > 0.001f) {
+                BlurredBackdrop(baseBackdrop, dockBlurStrength * 16f)
+            } else {
+                baseBackdrop
+            }
+        }
+        CompositionLocalProvider(
+            LocalGlassAppearance provides dockGlassAppearance,
+            LocalGlassBackdrop provides dockBackdrop
+        ) {
         val topTabs = safeItems.filter { it in mainTabIds }
         val tabs: List<String> = if (topTabs.isEmpty()) listOf("diary", "marks", "profile", "settings") else topTabs
         val actions: List<String> = safeItems.filter { it !in mainTabIds }
@@ -205,6 +282,7 @@ fun FloatingDock(
                     }
                 }
             }
+        }
         }
         return
     }
