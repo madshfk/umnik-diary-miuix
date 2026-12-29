@@ -436,7 +436,8 @@ private fun MarkDetailSheet(
 
     WindowBottomSheet(
         show = true,
-        onDismissRequest = onDismiss
+        onDismissRequest = onDismiss,
+        backgroundColor = quickBottomSheetColor()
     ) {
         Column(
             modifier = Modifier

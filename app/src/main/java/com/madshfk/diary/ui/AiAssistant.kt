@@ -336,7 +336,8 @@ fun AiAssistantHost(
                 onDismissRequest = vm::cancelAiAction,
                 title = confirmTitle,
                 summary = state.aiConfirmText,
-                cornerRadius = 24.dp
+                cornerRadius = 24.dp,
+                backgroundColor = quickDialogColor()
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1250,7 +1251,8 @@ private fun AiChat(
             onDismissRequest = { showHistory = false },
             title = "История чатов",
             summary = "Нажмите на чат, чтобы открыть его.",
-            cornerRadius = 24.dp
+            cornerRadius = 24.dp,
+            backgroundColor = quickDialogColor()
         ) {
             Column(Modifier.fillMaxWidth()) {
                 Column(
@@ -1478,7 +1480,8 @@ fun AiInstructionDialog(
         title = "Как настроить ИИ",
         summary = "Ключ, адрес API и модель — по шагам",
         cornerRadius = 26.dp,
-        maxWidth = 400.dp
+        maxWidth = 400.dp,
+        backgroundColor = quickDialogColor()
     ) {
         Column(
             modifier = Modifier

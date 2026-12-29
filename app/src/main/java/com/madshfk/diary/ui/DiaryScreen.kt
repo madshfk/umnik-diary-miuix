@@ -314,7 +314,8 @@ private fun OverdueSheet(
 ) {
     WindowBottomSheet(
         show = true,
-        onDismissRequest = onClose
+        onDismissRequest = onClose,
+        backgroundColor = quickBottomSheetColor()
     ) {
         Column(
             modifier = Modifier

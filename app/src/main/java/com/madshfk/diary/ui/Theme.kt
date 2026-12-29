@@ -88,19 +88,6 @@ val accentOptions = listOf(
     AccentInfo("teal", "Бирюзовый", Color(0xFF008C95))
 )
 
-/** Собственная палитра акцентных цветов для точного выбора. */
-val customAccentColors: List<Color> = listOf(
-    Color(0xFFE53935), Color(0xFFD81B60), Color(0xFFF4511E), Color(0xFFFB8C00),
-    Color(0xFFFDD835), Color(0xFFC0CA33), Color(0xFF7CB342), Color(0xFF43A047),
-    Color(0xFF00897B), Color(0xFF00ACC1), Color(0xFF039BE5), Color(0xFF1E88E5),
-    Color(0xFF3949AB), Color(0xFF5E35B1), Color(0xFF8E24AA), Color(0xFFD81B60),
-    Color(0xFFFF5252), Color(0xFFFF4081), Color(0xFFFF6E40), Color(0xFFFFAB40),
-    Color(0xFFFFD740), Color(0xFFEEFF41), Color(0xFF9CCC65), Color(0xFF66BB6A),
-    Color(0xFF26A69A), Color(0xFF26C6DA), Color(0xFF29B6F6), Color(0xFF42A5F5),
-    Color(0xFF5C6BC0), Color(0xFF7E57C2), Color(0xFFAB47BC), Color(0xFFEC407A),
-    Color(0xFF795548), Color(0xFF607D8B), Color(0xFF2F6BDE), Color(0xFF1F9D55)
-)
-
 val LocalCardDensity = compositionLocalOf { "normal" }
 val LocalAppearance = compositionLocalOf { AppearanceSettings() }
 val LocalBottomInset = compositionLocalOf { 130.dp }
@@ -170,116 +157,6 @@ private fun paletteSeed(paletteId: String, accentId: String, customAccent: Int):
         "mono" -> Color(0xFF3F4756)
         "hyperos" -> Color(0xFF3482FF)
         else -> null
-    }
-}
-
-/** HyperOS 4 CN: чёрный фон, серые подложки и карточки, синий акцент. */
-private fun hyperosColors(accent: Color, dark: Boolean): MiuixColors {
-    val onAccent = if (accent.luminance() > 0.55f) Color.Black else Color.White
-    return if (dark) {
-        miuixDarkColorScheme(
-            primary = accent,
-            onPrimary = onAccent,
-            primaryVariant = lerp(accent, Color.Black, 0.22f),
-            onPrimaryVariant = Color(0xFFA8C8FF),
-            primaryContainer = lerp(accent, Color.Black, 0.72f),
-            onPrimaryContainer = Color(0xFFD6E6FF),
-            disabledPrimary = Color(0xFF23364F),
-            disabledOnPrimary = Color(0xFF6C7A8E),
-            disabledPrimaryButton = Color(0xFF23364F),
-            disabledOnPrimaryButton = Color(0xFF6C7A8E),
-            disabledPrimarySlider = Color(0xFF3A4C68),
-            secondary = Color(0xFF3A3A3C),
-            onSecondary = Color.White,
-            secondaryVariant = Color(0xFF48484A),
-            onSecondaryVariant = Color(0xFFF2F2F7),
-            disabledSecondary = Color(0xFF2C2C2E),
-            disabledOnSecondary = Color(0xFF8E8E93),
-            disabledSecondaryVariant = Color(0xFF2C2C2E),
-            disabledOnSecondaryVariant = Color(0xFF636366),
-            secondaryContainer = Color(0xFF2C2C2E),
-            onSecondaryContainer = Color(0xFFEBEBF5),
-            secondaryContainerVariant = Color(0xFF3A3A3C),
-            onSecondaryContainerVariant = Color(0xFFAEAEB2),
-            tertiaryContainer = Color(0xFF1C2C44),
-            onTertiaryContainer = accent,
-            tertiaryContainerVariant = Color(0xFF3A3A3C),
-            background = Color.Black,
-            onBackground = Color(0xFFF5F5F7),
-            onBackgroundVariant = Color(0xFFAEAEB2),
-            surface = Color.Black,
-            onSurface = Color(0xFFF5F5F7),
-            surfaceVariant = Color(0xFF1C1C1E),
-            onSurfaceSecondary = Color(0xFFD1D1D6),
-            onSurfaceVariantSummary = Color(0xFF8E8E93),
-            onSurfaceVariantActions = Color(0xFF636366),
-            disabledOnSurface = Color(0xFF48484A),
-            surfaceContainer = Color(0xFF1C1C1E),
-            onSurfaceContainer = Color(0xFFF5F5F7),
-            onSurfaceContainerVariant = Color(0xFFAEAEB2),
-            surfaceContainerHigh = Color(0xFF2C2C2E),
-            onSurfaceContainerHigh = Color(0xFFF5F5F7),
-            surfaceContainerHighest = Color(0xFF3A3A3C),
-            onSurfaceContainerHighest = Color(0xFFF5F5F7),
-            outline = Color(0xFF48484A),
-            dividerLine = Color(0xFF2C2C2E),
-            windowDimming = Color.Black.copy(alpha = 0.6f),
-            sliderKeyPoint = accent.copy(alpha = 0.4f),
-            sliderKeyPointForeground = accent,
-            sliderBackground = Color.White.copy(alpha = 0.16f)
-        )
-    } else {
-        miuixLightColorScheme(
-            primary = accent,
-            onPrimary = onAccent,
-            primaryVariant = lerp(accent, Color.Black, 0.18f),
-            onPrimaryVariant = Color(0xFF0A2E5C),
-            primaryContainer = Color(0xFFD6E6FF),
-            onPrimaryContainer = Color(0xFF0A2E5C),
-            disabledPrimary = Color(0xFFA9C8F5),
-            disabledOnPrimary = Color.White,
-            disabledPrimaryButton = Color(0xFFA9C8F5),
-            disabledOnPrimaryButton = Color.White,
-            disabledPrimarySlider = Color(0xFFB8D0F5),
-            secondary = Color(0xFFE5E5EA),
-            onSecondary = Color(0xFF1C1C1E),
-            secondaryVariant = Color(0xFFF2F2F7),
-            onSecondaryVariant = Color(0xFF1C1C1E),
-            disabledSecondary = Color(0xFFF2F2F7),
-            disabledOnSecondary = Color(0xFFAEAEB2),
-            disabledSecondaryVariant = Color(0xFFF2F2F7),
-            disabledOnSecondaryVariant = Color(0xFFC7C7CC),
-            secondaryContainer = Color(0xFFE5E5EA),
-            onSecondaryContainer = Color(0xFF1C1C1E),
-            secondaryContainerVariant = Color(0xFFF2F2F7),
-            onSecondaryContainerVariant = Color(0xFF6C6C70),
-            tertiaryContainer = Color(0xFFE5E5EA),
-            onTertiaryContainer = accent,
-            tertiaryContainerVariant = Color(0xFFF2F2F7),
-            background = Color.White,
-            onBackground = Color(0xFF1C1C1E),
-            onBackgroundVariant = Color(0xFF6C6C70),
-            surface = Color.White,
-            onSurface = Color(0xFF1C1C1E),
-            surfaceVariant = Color(0xFFF2F2F7),
-            onSurfaceSecondary = Color(0xFF3A3A3C),
-            onSurfaceVariantSummary = Color(0xFF8E8E93),
-            onSurfaceVariantActions = Color(0xFFAEAEB2),
-            disabledOnSurface = Color(0xFFC7C7CC),
-            surfaceContainer = Color(0xFFF2F2F7),
-            onSurfaceContainer = Color(0xFF1C1C1E),
-            onSurfaceContainerVariant = Color(0xFF6C6C70),
-            surfaceContainerHigh = Color(0xFFE5E5EA),
-            onSurfaceContainerHigh = Color(0xFF1C1C1E),
-            surfaceContainerHighest = Color(0xFFD1D1D6),
-            onSurfaceContainerHighest = Color(0xFF1C1C1E),
-            outline = Color(0xFFC7C7CC),
-            dividerLine = Color(0xFFE5E5EA),
-            windowDimming = Color.Black.copy(alpha = 0.4f),
-            sliderKeyPoint = accent.copy(alpha = 0.35f),
-            sliderKeyPointForeground = accent,
-            sliderBackground = Color.Black.copy(alpha = 0.12f)
-        )
     }
 }
 
@@ -377,12 +254,14 @@ fun DiaryTheme(
     val scale = appearance.fontScale.coerceIn(0.75f, 1.5f)
     val uiScale = appearance.uiScale.coerceIn(0.75f, 1.4f)
     val hyperos = appearance.palette == "hyperos"
+    val libraryBlue = if (dark) Color(0xFF277AF7) else Color(0xFF3482FF)
     val controller = remember(seed, style, dark, hyperos) {
         if (hyperos) {
+            // Палитра HyperOS = точные цвета библиотеки Miuix, без влияния глобального акцента.
             ThemeController(
                 colorSchemeMode = ColorSchemeMode.System,
-                lightColors = hyperosColors(seed ?: Color(0xFF3482FF), false),
-                darkColors = hyperosColors(seed ?: Color(0xFF3482FF), true),
+                lightColors = miuixLightColorScheme(),
+                darkColors = miuixDarkColorScheme(),
                 isDark = dark
             )
         } else {
@@ -396,7 +275,7 @@ fun DiaryTheme(
         }
     }
     if (appearance.designMode == "glasmio") {
-        val glasmioAccent = readableAccent(seed ?: Color(0xFF2F6BDE), dark)
+        val glasmioAccent = if (hyperos) libraryBlue else readableAccent(seed ?: Color(0xFF2F6BDE), dark)
         val glasmioScheme = remember(glasmioAccent, dark) {
             val base = glasmioColorScheme(dark, glasmioAccent)
             val onAccent = if (glasmioAccent.luminance() > 0.5f) Color.Black else Color.White
@@ -554,6 +433,11 @@ fun WallpaperBackground(
     }
     val bg = MaterialTheme.colorScheme.background
     val dark = LocalIsDarkTheme.current
+    if (!useGlasmioGlass(LocalAppearance.current)) {
+        // Miuix / HyperOS: ровный фон из палитры библиотеки, без обоев и градиентов.
+        Box(modifier.then(Modifier.background(bg)))
+        return
+    }
     if (wallpaperId == "custom") {
         val custom = rememberCustomWallpaper(customVersion)
         if (custom != null) {

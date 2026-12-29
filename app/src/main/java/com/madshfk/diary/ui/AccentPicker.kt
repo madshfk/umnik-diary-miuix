@@ -100,12 +100,15 @@ fun AccentPickerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val quick = useGlasmioGlass(LocalAppearance.current) && LocalAppearance.current.quickMode
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp)
+                .then(Modifier.quickGlass(RoundedCornerShape(26.dp), quick)),
             shape = RoundedCornerShape(26.dp),
-            color = MiuixTheme.colorScheme.surfaceContainerHigh
+            color = if (quick) MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            else MiuixTheme.colorScheme.surfaceContainerHigh
         ) {
             Column(
                 modifier = Modifier

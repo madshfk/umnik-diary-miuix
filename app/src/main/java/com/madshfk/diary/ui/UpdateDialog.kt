@@ -66,7 +66,8 @@ fun UpdateDialog(state: UiState, vm: DiaryViewModel) {
         onDismissRequest = vm::dismissUpdate,
         cornerRadius = 24.dp,
         title = "Доступно обновление ${info.version}",
-        summary = "Установлена версия ${com.madshfk.diary.data.AppInfo.VERSION}"
+        summary = "Установлена версия ${com.madshfk.diary.data.AppInfo.VERSION}",
+        backgroundColor = quickDialogColor()
     ) {
         Column(
             modifier = Modifier

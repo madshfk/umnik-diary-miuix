@@ -72,6 +72,8 @@ import top.yukonga.miuix.kmp.material.GlassColorLayer
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassMaterial
 import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
+import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import java.text.SimpleDateFormat
@@ -163,14 +165,16 @@ fun OfflineBanner(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val quick = useGlasmioGlass(LocalAppearance.current) && LocalAppearance.current.quickMode
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .then(Modifier.quickGlass(RoundedCornerShape(16.dp), quick)),
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(start = 12.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
         colors = CardDefaults.defaultColors(
-            color = MiuixTheme.colorScheme.errorContainer.copy(alpha = 0.94f),
+            color = MiuixTheme.colorScheme.errorContainer.copy(alpha = if (quick) 0.78f else 0.94f),
             contentColor = MiuixTheme.colorScheme.onErrorContainer
         )
     ) {
@@ -275,17 +279,17 @@ fun Modifier.quickGlass(shape: Shape, enabled: Boolean = true): Modifier {
         val outline = shape.createOutline(size, layoutDirection, this)
         val path = Path().apply { addOutline(outline) }
         val sheen = Brush.verticalGradient(
-            0f to Color.White.copy(alpha = 0.18f),
-            0.22f to Color.White.copy(alpha = 0.05f),
-            0.5f to Color.Transparent,
-            0.78f to Color.Transparent,
-            1f to Color.Black.copy(alpha = 0.14f)
+            0f to Color.White.copy(alpha = 0.08f),
+            0.12f to Color.White.copy(alpha = 0.025f),
+            0.28f to Color.Transparent,
+            0.84f to Color.Transparent,
+            1f to Color.Black.copy(alpha = 0.10f)
         )
         val edge = Brush.verticalGradient(
-            0f to Color.White.copy(alpha = 0.58f),
-            0.3f to Color.White.copy(alpha = 0.16f),
-            0.62f to Color.White.copy(alpha = 0.06f),
-            1f to Color.Black.copy(alpha = 0.32f)
+            0f to Color.White.copy(alpha = 0.28f),
+            0.14f to Color.White.copy(alpha = 0.08f),
+            0.32f to Color.White.copy(alpha = 0.025f),
+            1f to Color.Black.copy(alpha = 0.20f)
         )
         val stroke = Stroke(width = 1.dp.toPx())
         onDrawWithContent {
@@ -295,6 +299,22 @@ fun Modifier.quickGlass(shape: Shape, enabled: Boolean = true): Modifier {
         }
     }
 }
+
+@Composable
+fun quickDialogColor(): Color =
+    if (useGlasmioGlass(LocalAppearance.current) && LocalAppearance.current.quickMode) {
+        MiuixTheme.colorScheme.background.copy(alpha = 0.86f)
+    } else {
+        DialogDefaults.backgroundColor()
+    }
+
+@Composable
+fun quickBottomSheetColor(): Color =
+    if (useGlasmioGlass(LocalAppearance.current) && LocalAppearance.current.quickMode) {
+        MiuixTheme.colorScheme.background.copy(alpha = 0.86f)
+    } else {
+        BottomSheetDefaults.backgroundColor()
+    }
 
 @Composable
 fun ExpressiveIconButton(
@@ -469,10 +489,11 @@ fun AppearItem(
 @Composable
 fun MarkChip(mark: String, modifier: Modifier = Modifier) {
     val (bg, fg) = markColors(mark)
+    val quick = useGlasmioGlass(LocalAppearance.current) && LocalAppearance.current.quickMode
     Surface(
-        modifier = modifier,
+        modifier = modifier.then(Modifier.quickGlass(ContinuousRoundedRectangle(10.dp), quick)),
         shape = ContinuousRoundedRectangle(10.dp),
-        color = bg
+        color = if (quick) bg.copy(alpha = 0.75f) else bg
     ) {
         Text(
             text = mark,
@@ -524,17 +545,19 @@ fun FilledTonalButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val tap = rememberTapHaptic()
+    val quick = useGlasmioGlass(LocalAppearance.current) && LocalAppearance.current.quickMode
     Button(
         onClick = {
             tap()
             onClick()
         },
-        modifier = modifier,
+        modifier = modifier.then(Modifier.quickGlass(shape, quick)),
         enabled = enabled,
         cornerRadius = 16.dp,
         minHeight = 44.dp,
         colors = ButtonDefaults.buttonColors(
-            color = MiuixTheme.colorScheme.secondaryVariant,
+            color = if (quick) MiuixTheme.colorScheme.secondaryVariant.copy(alpha = 0.72f)
+            else MiuixTheme.colorScheme.secondaryVariant,
             contentColor = MiuixTheme.colorScheme.onSecondaryVariant,
             disabledColor = MiuixTheme.colorScheme.disabledSecondaryVariant,
             disabledContentColor = MiuixTheme.colorScheme.disabledOnSecondaryVariant
@@ -556,21 +579,25 @@ fun OutlinedButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val tap = rememberTapHaptic()
+    val quick = useGlasmioGlass(LocalAppearance.current) && LocalAppearance.current.quickMode
     Button(
         onClick = {
             tap()
             onClick()
         },
-        modifier = modifier.border(
-            width = 1.dp,
-            color = MiuixTheme.colorScheme.outline.copy(alpha = 0.65f),
-            shape = RoundedCornerShape(16.dp)
-        ),
+        modifier = modifier
+            .then(Modifier.quickGlass(shape, quick))
+            .border(
+                width = 1.dp,
+                color = MiuixTheme.colorScheme.outline.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(16.dp)
+            ),
         enabled = enabled,
         cornerRadius = 16.dp,
         minHeight = 44.dp,
         colors = ButtonDefaults.buttonColors(
-            color = MiuixTheme.colorScheme.secondaryVariant,
+            color = if (quick) MiuixTheme.colorScheme.secondaryVariant.copy(alpha = 0.48f)
+            else MiuixTheme.colorScheme.secondaryVariant,
             contentColor = MiuixTheme.colorScheme.onSecondaryVariant,
             disabledColor = MiuixTheme.colorScheme.disabledSecondaryVariant,
             disabledContentColor = MiuixTheme.colorScheme.disabledOnSecondaryVariant
@@ -592,18 +619,19 @@ fun DiaryTextButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val tap = rememberTapHaptic()
+    val quick = useGlasmioGlass(LocalAppearance.current) && LocalAppearance.current.quickMode
     Button(
         onClick = {
             tap()
             onClick()
         },
-        modifier = modifier,
+        modifier = modifier.then(Modifier.quickGlass(shape, quick)),
         enabled = enabled,
         cornerRadius = 12.dp,
         minWidth = 40.dp,
         minHeight = 32.dp,
         colors = ButtonDefaults.buttonColors(
-            color = Color.Transparent,
+            color = if (quick) MiuixTheme.colorScheme.secondaryVariant.copy(alpha = 0.28f) else Color.Transparent,
             disabledColor = Color.Transparent,
             contentColor = MiuixTheme.colorScheme.primary,
             disabledContentColor = MiuixTheme.colorScheme.disabledSecondaryVariant
@@ -625,16 +653,19 @@ fun DiaryButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val tap = rememberTapHaptic()
+    val quick = useGlasmioGlass(LocalAppearance.current) && LocalAppearance.current.quickMode
     Button(
         onClick = {
             tap()
             onClick()
         },
-        modifier = modifier,
+        modifier = modifier.then(Modifier.quickGlass(shape, quick)),
         enabled = enabled,
         cornerRadius = 16.dp,
         minHeight = 44.dp,
-        colors = ButtonDefaults.buttonColorsPrimary(),
+        colors = if (quick) ButtonDefaults.buttonColors(
+            color = MiuixTheme.colorScheme.primary.copy(alpha = 0.80f)
+        ) else ButtonDefaults.buttonColorsPrimary(),
         insideMargin = contentPadding,
         interactionSource = interactionSource,
         content = content

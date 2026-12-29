@@ -283,37 +283,39 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             }
         }
 
-        item {
-            Column {
-                SectionTitle("Обои")
-                Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    wallpaperOptions.forEach { wp ->
-                        WallpaperPreview(
-                            info = wp,
-                            selected = appearance.wallpaper == wp.id,
-                            onClick = { vm.setWallpaper(wp.id) }
+        if (appearance.designMode == "glasmio") {
+            item {
+                Column {
+                    SectionTitle("Обои")
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        wallpaperOptions.forEach { wp ->
+                            WallpaperPreview(
+                                info = wp,
+                                selected = appearance.wallpaper == wp.id,
+                                onClick = { vm.setWallpaper(wp.id) }
+                            )
+                        }
+                        CustomWallpaperPreview(
+                            thumb = customWallpaper,
+                            selected = appearance.wallpaper == "custom",
+                            onClick = { photoLauncher.launch("image/*") }
                         )
                     }
-                    CustomWallpaperPreview(
-                        thumb = customWallpaper,
-                        selected = appearance.wallpaper == "custom",
-                        onClick = { photoLauncher.launch("image/*") }
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { photoLauncher.launch("image/*") },
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(
-                        if (customWallpaper != null) "Заменить своё фото"
-                        else "Выбрать своё фото"
-                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { photoLauncher.launch("image/*") },
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(
+                            if (customWallpaper != null) "Заменить своё фото"
+                            else "Выбрать своё фото"
+                        )
+                    }
                 }
             }
         }
@@ -322,59 +324,46 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             Column {
                 SectionTitle("Акцентный цвет")
                 Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    accentOptions.forEach { accent ->
-                        AccentSwatch(
-                            info = accent,
-                            selected = appearance.accent == accent.id,
-                            onClick = { vm.setAccent(accent.id) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "Своя палитра — выберите любой акцент",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
-                    modifier = Modifier.padding(start = 2.dp)
-                )
-                Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    customAccentColors.forEach { color ->
-                        val argb = color.toArgb()
-                        CustomAccentDot(
-                            color = color,
-                            selected = appearance.accent == "custom" && appearance.customAccent == argb,
-                            onClick = { vm.setCustomAccent(argb) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = { showAccentPicker = true },
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    val preview = Color(appearance.customAccent)
-                    Box(
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clip(CircleShape)
-                            .background(preview)
-                            .border(1.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.4f), CircleShape)
+                if (appearance.palette == "hyperos") {
+                    Text(
+                        text = "Для палитры HyperOS используется фирменный синий акцент из библиотеки Miuix. Выберите другую цветовую схему, чтобы настроить акцент вручную.",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Выбрать любой цвет…")
+                } else {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        accentOptions.forEach { accent ->
+                            AccentSwatch(
+                                info = accent,
+                                selected = appearance.accent == accent.id,
+                                onClick = { vm.setAccent(accent.id) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { showAccentPicker = true },
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        val preview = Color(appearance.customAccent)
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(preview)
+                                .border(1.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.4f), CircleShape)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Выбрать любой цвет…")
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    AccentLivePreview()
+
                 }
-                Spacer(Modifier.height(12.dp))
-                AccentLivePreview()
             }
         }
 
@@ -1474,37 +1463,6 @@ private fun AccentLivePreview() {
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun CustomAccentDot(
-    color: Color,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .bouncyClickable(pressedScale = 0.88f, onClick = onClick)
-            .clip(CircleShape)
-            .background(color)
-            .border(
-                width = if (selected) 3.dp else 1.dp,
-                color = if (selected) MiuixTheme.colorScheme.onSurface
-                else MiuixTheme.colorScheme.dividerLine,
-                shape = CircleShape
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        if (selected) {
-            Icon(
-                Icons.Default.Check,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp)
             )
         }
     }

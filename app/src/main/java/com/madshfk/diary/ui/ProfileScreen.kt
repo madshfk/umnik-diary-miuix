@@ -267,7 +267,8 @@ fun ProfileScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
             WindowDialog(
                 show = true,
                 onDismissRequest = vm::clearDiagnostics,
-                title = "Диагностика"
+                title = "Диагностика",
+                backgroundColor = quickDialogColor()
             ) {
                 Column {
                     SelectionContainer {
