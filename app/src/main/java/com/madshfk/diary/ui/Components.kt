@@ -44,9 +44,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -272,6 +273,7 @@ fun Modifier.quickGlass(shape: Shape, enabled: Boolean = true): Modifier {
     if (!enabled) return this
     return drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
+        val path = Path().apply { addOutline(outline) }
         val sheen = Brush.verticalGradient(
             0f to Color.White.copy(alpha = 0.18f),
             0.22f to Color.White.copy(alpha = 0.05f),
@@ -288,8 +290,8 @@ fun Modifier.quickGlass(shape: Shape, enabled: Boolean = true): Modifier {
         val stroke = Stroke(width = 1.dp.toPx())
         onDrawWithContent {
             drawContent()
-            drawOutline(outline, brush = sheen)
-            drawOutline(outline, brush = edge, style = stroke)
+            drawPath(path = path, brush = sheen)
+            drawPath(path = path, brush = edge, style = stroke)
         }
     }
 }
