@@ -107,9 +107,9 @@ val LocalGazeTarget = compositionLocalOf<State<Offset?>?> { null }
 
 fun isGlasmioDesign(appearance: AppearanceSettings): Boolean = appearance.designMode == "glasmio"
 
-/** В быстром режиме Glasmio остаётся без стекла и backdrop — только лёгкие поверхности и анимации. */
+/** Glasmio остаётся Glasmio всегда; быстрый режим лишь отключает размытие настройками темы. */
 fun useGlasmioGlass(appearance: AppearanceSettings): Boolean =
-    appearance.designMode == "glasmio" && !appearance.quickMode
+    appearance.designMode == "glasmio"
 
 /**
  * Подбирает читаемый оттенок акцента: в тёмной теме осветляет слишком тёмный цвет,

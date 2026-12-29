@@ -65,7 +65,7 @@ object AiAgent {
     private val actionsXmlBlock = Regex("<actions>\\s*(\\[.*\\])\\s*</actions>", RegexOption.DOT_MATCHES_ALL)
 
     /** Необратимые действия: выполняются только после подтверждения в диалоге. */
-    val confirmationActions = setOf("clear_ai_history", "logout", "reset_appearance")
+    val confirmationActions = setOf("clear_ai_history", "clear_ai_memory", "logout", "reset_appearance")
 
     fun extractActions(raw: String): Pair<String, List<AiActionCall>> {
         val match = actionsBlock.find(raw) ?: actionsXmlBlock.find(raw)
@@ -86,8 +86,10 @@ object AiAgent {
 
     /** Заголовок и текст подтверждения для необратимого действия. */
     fun confirmInfo(call: AiActionCall): Pair<String, String>? = when (call.name) {
-        "clear_ai_history" -> "Очистить историю чата?" to
-            "Вся переписка с ИИ-помощником будет удалена без возможности восстановления."
+        "clear_ai_history" -> "Очистить историю чатов?" to
+            "Все чаты и переписка с ИИ-помощником будут удалены без возможности восстановления."
+        "clear_ai_memory" -> "Очистить память ИИ?" to
+            "Сохранённые ИИ факты о вас и предпочтениях будут удалены без возможности восстановления."
         "logout" -> "Выйти из дневника?" to
             "Аккаунт будет отключён на этом устройстве. Для доступа к дневнику потребуется войти снова."
         "reset_appearance" -> "Сбросить расширенные настройки?" to
@@ -124,7 +126,9 @@ object AiAgent {
 - set_ai_enabled {"enabled":true|false}
 - set_ai_thinking {"level":"low"|"medium"|"high"}
 - reset_appearance {} — сброс расширенного оформления (ТРЕБУЕТ ПОДТВЕРЖДЕНИЯ)
-- clear_ai_history {} — очистить переписку (ТРЕБУЕТ ПОДТВЕРЖДЕНИЯ)
+- remember_memory {"text":"краткий факт о пользователе или предпочтении"} — сохранить в долговременную память
+- clear_ai_history {} — очистить всю историю чатов (ТРЕБУЕТ ПОДТВЕРЖДЕНИЯ)
+- clear_ai_memory {} — очистить память ИИ (ТРЕБУЕТ ПОДТВЕРЖДЕНИЯ)
 - logout {} — выйти из аккаунта (ТРЕБУЕТ ПОДТВЕРЖДЕНИЯ)
 Нельзя через действия: менять API-ключ, адрес/модель API, пароль/сессию дневника, выбирать своё фото для обоев. Не придумывай других имён действий.
     """.trimIndent()

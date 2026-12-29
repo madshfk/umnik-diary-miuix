@@ -14,6 +14,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.madshfk.diary.data.AiChat
+import com.madshfk.diary.data.AiChatData
 import com.madshfk.diary.data.AiChatStore
 import com.madshfk.diary.data.ApiException
 import com.madshfk.diary.data.AppInfo
@@ -65,6 +67,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 data class SearchDayResult(
@@ -138,6 +141,9 @@ data class UiState(
     val downloadedApkPath: String? = null,
     // 1.3.0: ИИ-помощник
     val aiMessages: List<AiMessage> = emptyList(),
+    val aiChats: List<AiChat> = emptyList(),
+    val aiActiveChatId: String? = null,
+    val aiMemory: List<String> = emptyList(),
     val aiBusy: Boolean = false,
     val aiError: String? = null,
     // Диалог подтверждения необратимого действия, запрошенного ИИ.
@@ -163,6 +169,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
 
     private val clockFormatter = DateTimeFormatter.ofPattern("HH:mm")
     private var searchJob: Job? = null
+    private var aiJob: Job? = null
 
     private fun errorWithTime(message: String): String =
         "${LocalTime.now().format(clockFormatter)} · $message"
@@ -172,7 +179,10 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         val participants = store.loadParticipants()
         val guid = store.selectedGuid ?: participants.firstOrNull()?.guid
         val appearance = settingsStore.load()
-        val aiHistory = aiChatStore.load()
+        val aiData = aiChatStore.load()
+        val aiMemory = aiChatStore.loadMemory()
+        val aiActiveId = aiData.activeId
+        val aiHistory = aiData.chats.firstOrNull { it.id == aiActiveId }?.messages ?: emptyList()
         if (!cookie.isNullOrBlank() && guid != null && participants.isNotEmpty()) {
             homeworkStore.activeGuid = guid
             _state.value = UiState(
@@ -184,11 +194,20 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 storedLessons = homeworkStore.loadLessons(guid),
                 marksHistory = homeworkStore.loadMarksHistory(guid),
                 notes = homeworkStore.loadNotes(guid),
-                aiMessages = aiHistory
+                aiMessages = aiHistory,
+                aiChats = aiData.chats,
+                aiActiveChatId = aiActiveId,
+                aiMemory = aiMemory
             )
             loadDiary()
         } else {
-            _state.value = UiState(appearance = appearance, aiMessages = aiHistory)
+            _state.value = UiState(
+                appearance = appearance,
+                aiMessages = aiHistory,
+                aiChats = aiData.chats,
+                aiActiveChatId = aiActiveId,
+                aiMemory = aiMemory
+            )
         }
         // Тихая проверка обновлений при запуске.
         viewModelScope.launch {
@@ -685,6 +704,8 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    fun setAiSquint(enabled: Boolean) = updateAppearance { it.copy(aiSquint = enabled) }
+
     fun setAiThinking(level: String) = updateAppearance {
         it.copy(aiThinking = normalizeThinkingLevel(level))
     }
@@ -697,10 +718,73 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    private fun aiChatTitle(messages: List<AiMessage>): String {
+        val line = messages.firstOrNull { it.role == "user" }?.content
+            ?.trim()
+            ?.lineSequence()
+            ?.firstOrNull { it.isNotBlank() }
+            ?.trim()
+            .orEmpty()
+        return line.take(AiChatStore.MAX_TITLE_CHARS).ifBlank { "Новый чат" }
+    }
+
     private fun updateAiMessages(transform: (List<AiMessage>) -> List<AiMessage>) {
-        val next = transform(_state.value.aiMessages).takeLast(AiChatStore.MAX_STORED_MESSAGES)
-        aiChatStore.save(next)
-        _state.update { it.copy(aiMessages = next) }
+        val s = _state.value
+        val next = transform(s.aiMessages).takeLast(AiChatStore.MAX_STORED_MESSAGES)
+        var activeId = s.aiActiveChatId
+        val chats = s.aiChats.toMutableList()
+        if (next.isEmpty()) {
+            if (activeId != null) chats.removeAll { it.id == activeId }
+            activeId = null
+        } else {
+            val index = chats.indexOfFirst { it.id == activeId }
+            val existing = chats.getOrNull(index)
+            val chatId = activeId ?: UUID.randomUUID().toString()
+            val updated = AiChat(
+                id = chatId,
+                title = existing?.title?.takeIf { it.isNotBlank() } ?: aiChatTitle(next),
+                updatedAt = System.currentTimeMillis(),
+                messages = next
+            )
+            if (index >= 0) chats[index] = updated else chats.add(0, updated)
+            activeId = chatId
+        }
+        val sorted = chats
+            .filter { it.messages.isNotEmpty() }
+            .sortedByDescending { it.updatedAt }
+            .take(AiChatStore.MAX_STORED_CHATS)
+        val finalActive = activeId?.takeIf { id -> sorted.any { it.id == id } }
+        aiChatStore.save(AiChatData(finalActive, sorted))
+        _state.update {
+            it.copy(
+                aiMessages = if (finalActive == null) emptyList() else next,
+                aiChats = sorted,
+                aiActiveChatId = finalActive
+            )
+        }
+    }
+
+    private fun appendAiMessage(chatId: String?, message: AiMessage) {
+        val s = _state.value
+        if (chatId == null) return
+        val index = s.aiChats.indexOfFirst { it.id == chatId }
+        if (index < 0) return
+        val messages = (s.aiChats[index].messages + message).takeLast(AiChatStore.MAX_STORED_MESSAGES)
+        val updated = s.aiChats[index].copy(
+            messages = messages,
+            updatedAt = System.currentTimeMillis(),
+            title = s.aiChats[index].title.ifBlank { aiChatTitle(messages) }
+        )
+        val chats = s.aiChats.toMutableList().apply { set(index, updated) }
+            .sortedByDescending { it.updatedAt }
+            .take(AiChatStore.MAX_STORED_CHATS)
+        aiChatStore.save(AiChatData(s.aiActiveChatId?.takeIf { id -> chats.any { it.id == id } } ?: chats.firstOrNull()?.id, chats))
+        _state.update {
+            it.copy(
+                aiChats = chats,
+                aiMessages = if (it.aiActiveChatId == chatId) messages else it.aiMessages
+            )
+        }
     }
 
     fun deleteAiMessage(index: Int) {
@@ -709,10 +793,12 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         updateAiMessages { list -> list.filterIndexed { i, _ -> i != index } }
     }
 
-    fun clearAiMessages() {
-        aiChatStore.save(emptyList())
+    fun newAiChat() {
+        if (_state.value.aiBusy) return
+        aiChatStore.save(AiChatData(null, _state.value.aiChats))
         _state.update {
             it.copy(
+                aiActiveChatId = null,
                 aiMessages = emptyList(),
                 aiError = null,
                 aiConfirmTitle = null,
@@ -722,15 +808,93 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Запрос очистки истории из чата — с диалогом подтверждения. */
+    fun selectAiChat(id: String) {
+        if (_state.value.aiBusy) return
+        val chat = _state.value.aiChats.firstOrNull { it.id == id } ?: return
+        aiChatStore.save(AiChatData(id, _state.value.aiChats))
+        _state.update {
+            it.copy(
+                aiActiveChatId = id,
+                aiMessages = chat.messages.takeLast(AiChatStore.MAX_STORED_MESSAGES),
+                aiError = null,
+                aiConfirmTitle = null,
+                aiConfirmText = null,
+                aiPendingAction = null
+            )
+        }
+    }
+
+    fun deleteAiChat(id: String) {
+        if (_state.value.aiBusy) return
+        val s = _state.value
+        val remaining = s.aiChats.filterNot { it.id == id }
+        val wasActive = s.aiActiveChatId == id
+        val nextActive = if (wasActive) remaining.firstOrNull()?.id else s.aiActiveChatId
+        aiChatStore.save(AiChatData(nextActive, remaining))
+        val activeMessages = remaining.firstOrNull { it.id == nextActive }?.messages ?: emptyList()
+        _state.update {
+            it.copy(
+                aiChats = remaining,
+                aiActiveChatId = nextActive,
+                aiMessages = if (wasActive) activeMessages else it.aiMessages,
+                aiError = if (wasActive) null else it.aiError
+            )
+        }
+    }
+
+    fun clearAiMessages() {
+        aiJob?.cancel()
+        aiJob = null
+        aiChatStore.save(AiChatData(null, emptyList()))
+        _state.update {
+            it.copy(
+                aiMessages = emptyList(),
+                aiChats = emptyList(),
+                aiActiveChatId = null,
+                aiBusy = false,
+                aiError = null,
+                aiConfirmTitle = null,
+                aiConfirmText = null,
+                aiPendingAction = null
+            )
+        }
+    }
+
+    /** Запрос очистки всей истории чатов — с диалогом подтверждения. */
     fun requestClearAiHistory() {
         _state.update {
             it.copy(
-                aiConfirmTitle = "Очистить историю чата?",
-                aiConfirmText = "Вся переписка с ИИ-помощником будет удалена без возможности восстановления.",
+                aiConfirmTitle = "Очистить историю чатов?",
+                aiConfirmText = "Все чаты и переписка с ИИ-помощником будут удалены без возможности восстановления.",
                 aiPendingAction = "{\"name\":\"clear_ai_history\",\"args\":{}}"
             )
         }
+    }
+
+    fun requestClearAiMemory() {
+        _state.update {
+            it.copy(
+                aiConfirmTitle = "Очистить память ИИ?",
+                aiConfirmText = "Сохранённые факты о вас и ваших предпочтениях будут удалены без возможности восстановления.",
+                aiPendingAction = "{\"name\":\"clear_ai_memory\",\"args\":{}}"
+            )
+        }
+    }
+
+    fun addAiMemory(raw: String): String {
+        val text = raw.replace(Regex("\\s+"), " ").trim().take(AiChatStore.MAX_MEMORY_CHARS)
+        if (text.isEmpty()) return "Не указан факт"
+        val current = _state.value.aiMemory
+        if (current.any { it.equals(text, ignoreCase = true) }) return "Это уже есть в памяти"
+        val next = (current + text).takeLast(AiChatStore.MAX_MEMORY_ITEMS)
+        aiChatStore.saveMemory(next)
+        _state.update { it.copy(aiMemory = next) }
+        return "✓ Запомнил: $text"
+    }
+
+    fun clearAiMemory() {
+        aiChatStore.saveMemory(emptyList())
+        _state.update { it.copy(aiMemory = emptyList()) }
     }
 
     fun cancelAiAction() {
@@ -745,7 +909,11 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         val result = when (call.name) {
             "clear_ai_history" -> {
                 clearAiMessages()
-                "История чата очищена"
+                "История чатов очищена"
+            }
+            "clear_ai_memory" -> {
+                clearAiMemory()
+                "Память ИИ очищена"
             }
             "logout" -> {
                 logout()
@@ -830,16 +998,24 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         sb.appendLine("- «Дневник»: расписание по дням и неделям, оценки за день, домашка (отметки «выполнено»/«делаю»), заметка дня, поиск по датам и предметам, свёрнутая панель шапки.")
         sb.appendLine("- «Оценки»: сводка оценок по предметам и учебным периодам.")
         sb.appendLine("- «Профиль»: ученик и класс, смена профиля, диагностика, выход из аккаунта.")
-        sb.appendLine("- «Настройки»: Оформление (палитра, обои, тема, дизайн Miuix/Glasmio, размытие, карточки, док), Учёба и отклик (сокращённые уроки, вибрация), ИИ-помощник (ключ, адрес API, модель, очистка чата), Уведомления и напоминания, Резервная копия (экспорт/импорт), Обновления, Расширенные настройки.")
-        sb.appendLine("- Плавающая кнопка ИИ перетаскивается пальцем; в чате рядом с полем ввода есть выбор уровня мышления, у каждого сообщения — удаление, внизу — «Очистить чат».")
+        sb.appendLine("- «Настройки»: Оформление (палитра, обои, тема, дизайн Miuix/Glasmio, размытие, карточки, док), Учёба и отклик (сокращённые уроки, вибрация), ИИ-помощник (ключ, адрес API, модель, история чатов, память), Уведомления и напоминания, Резервная копия (экспорт/импорт), Обновления, Расширенные настройки.")
+        sb.appendLine("- Плавающая кнопка ИИ перетаскивается пальцем; долгое нажатие жмурит её и делает почти прозрачной, повторное — возвращает. В чате есть новый чат, история чатов с удалением и очисткой, выбор уровня мышления, удаление сообщений и очистка памяти ИИ.")
         sb.appendLine()
         sb.appendLine("Как выполнять действия: добавь в самый конец ответа блок строго такого вида (тег actions, внутри JSON-массив):")
         sb.appendLine("```actions")
         sb.appendLine("[{\"name\":\"open_tab\",\"args\":{\"tab\":\"settings\"}}]")
         sb.appendLine("```")
         sb.appendLine("Обычный текст пиши до блока. В одном блоке можно до 4 действий. Не выдумывай действий, которых нет в списке. Не пиши, что действие выполнено, если не добавил его в блок.")
-        sb.appendLine("Действия с пометкой «ТРЕБУЕТ ПОДТВЕРЖДЕНИЯ» (очистка истории чата, выход из аккаунта, сброс оформления) выполняются только после диалога подтверждения — предупреди пользователя. Остальные действия выполняются сразу; экран откроется, когда пользователь закроет чат.")
+        sb.appendLine("Действия с пометкой «ТРЕБУЕТ ПОДТВЕРЖДЕНИЯ» (очистка истории чатов, очистка памяти ИИ, выход из аккаунта, сброс оформления) выполняются только после диалога подтверждения — предупреди пользователя. Остальные действия выполняются сразу; экран откроется, когда пользователь закроет чат.")
         sb.appendLine("Безопасность: API-ключ, адрес и модель API, пароль и сессия дневника — секреты. Ты их не видишь, не показываешь и не меняешь. Если просят изменить или назвать ключ/пароль — вежливо откажи и подскажи сделать это вручную (ключ, адрес и модель: Настройки → ИИ-помощник или форма «Ключ» в чате; вход в дневник — на экране входа). Никогда не выводи секреты в переписку.")
+        sb.appendLine()
+        sb.appendLine("Долговременная память о пользователе:")
+        sb.appendLine("Используй сохранённые факты, не выдумывай их. Если пользователь сообщает важный устойчивый факт о себе или предпочтениях, сохрани его действием remember_memory с кратким текстом. Никогда не сохраняй в память секреты, пароли, API-ключи и другую чувствительную информацию.")
+        if (s.aiMemory.isEmpty()) {
+            sb.appendLine("- Пока память пуста.")
+        } else {
+            s.aiMemory.forEach { sb.appendLine("- $it") }
+        }
         sb.appendLine()
         sb.appendLine(AiAgent.toolDocs)
         sb.appendLine()
@@ -857,7 +1033,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         return sb.toString()
     }
 
-    private fun handleAiAnswer(answer: String) {
+    private fun handleAiAnswer(answer: String, chatId: String?) {
         val (visible, calls) = AiAgent.extractActions(answer)
         val notes = ArrayList<String>()
         var confirmTitle: String? = null
@@ -887,7 +1063,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (isEmpty()) append("Готово.")
         }
-        updateAiMessages { it + AiMessage("assistant", text.take(AiChatStore.MAX_MESSAGE_CHARS)) }
+        appendAiMessage(chatId, AiMessage("assistant", text.take(AiChatStore.MAX_MESSAGE_CHARS)))
         _state.update {
             it.copy(
                 aiBusy = false,
@@ -1064,7 +1240,12 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                     setAiThinking(level)
                     "✓ Уровень мышления: ${thinkingLevelTitle(level)}"
                 }
-                "reset_appearance", "clear_ai_history", "logout" ->
+                "remember_memory" -> {
+                    val text = call.str("text") ?: call.str("fact") ?: call.str("value")
+                        ?: return "Не указан факт для памяти"
+                    addAiMemory(text)
+                }
+                "reset_appearance", "clear_ai_history", "clear_ai_memory", "logout" ->
                     "Это действие требует подтверждения"
                 else -> "Неизвестное действие: ${call.name}"
             }
@@ -1084,12 +1265,13 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         }
         val userMsg = AiMessage("user", text.take(AiChatStore.MAX_MESSAGE_CHARS))
         updateAiMessages { it + userMsg }
+        val chatId = _state.value.aiActiveChatId
         _state.update { it.copy(aiBusy = true, aiError = null) }
         val history = _state.value.aiMessages.takeLast(AiChatStore.MAX_CONTEXT_MESSAGES)
         val url = normalizeAiUrl(settings.aiBaseUrl)
         val model = settings.aiModel.trim().ifBlank { "gpt-4o-mini" }
         val thinking = normalizeThinkingLevel(settings.aiThinking)
-        viewModelScope.launch {
+        aiJob = viewModelScope.launch {
             try {
                 val answer = withContext(Dispatchers.IO) {
                     val system = aiSystemPrompt()
@@ -1157,7 +1339,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                         ?.takeIf { it.isNotBlank() }
                     content ?: throw IllegalStateException("Пустой ответ модели")
                 }
-                handleAiAnswer(answer)
+                handleAiAnswer(answer, chatId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

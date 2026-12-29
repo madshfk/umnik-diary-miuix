@@ -64,7 +64,8 @@ data class AppearanceSettings(
     val aiThinking: String = "medium", // "low" | "medium" | "high"
     // Нормированная позиция кнопки ИИ (0..1); -1 = не задана, встаёт над доком.
     val aiFabX: Float = -1f,
-    val aiFabY: Float = -1f
+    val aiFabY: Float = -1f,
+    val aiSquint: Boolean = false
 )
 
 class SettingsStore(context: Context) {
@@ -111,7 +112,8 @@ class SettingsStore(context: Context) {
             ?.takeIf { it.isNotBlank() } ?: "gpt-4o-mini",
         aiThinking = sanitizeAiThinking(prefs.getString("ai_thinking", "medium")),
         aiFabX = prefs.getFloat("ai_fab_x", -1f),
-        aiFabY = prefs.getFloat("ai_fab_y", -1f)
+        aiFabY = prefs.getFloat("ai_fab_y", -1f),
+        aiSquint = prefs.getBoolean("ai_squint", false)
     )
 
     fun save(settings: AppearanceSettings) {
@@ -155,6 +157,7 @@ class SettingsStore(context: Context) {
             .putString("ai_thinking", sanitizeAiThinking(settings.aiThinking))
             .putFloat("ai_fab_x", settings.aiFabX)
             .putFloat("ai_fab_y", settings.aiFabY)
+            .putBoolean("ai_squint", settings.aiSquint)
             .apply()
     }
 }

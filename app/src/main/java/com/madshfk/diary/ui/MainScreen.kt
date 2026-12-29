@@ -61,11 +61,11 @@ import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.LocalControlLensHostBackdrop
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.emptyBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop as glasmioLayerBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop as rememberGlasmioLayerBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -365,21 +365,21 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = with(density) { diaryTitleHeightPx.toDp() } + 4.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
+                    .padding(top = with(density) { diaryTitleHeightPx.toDp() } + 2.dp)
+                    .size(width = 44.dp, height = 22.dp)
+                    .clip(RoundedCornerShape(11.dp))
                     .clickable { settleDiaryPanel(0f) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
                     .semantics {
                         role = Role.Button
                         contentDescription = "Развернуть панель"
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "▾ Развернуть панель",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                Box(
+                    modifier = Modifier
+                        .size(width = 28.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.onSurfaceContainerVariant.copy(alpha = 0.55f))
                 )
             }
         }
@@ -433,7 +433,7 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
         LocalBottomInset provides bottomInset,
         LocalGazeTarget provides gazeTarget
     ) {
-        val useGlasmioHost = useGlasmioGlass(appearance)
+        val useGlasmioHost = glasmio && !quickMode
         if (useGlasmioHost) {
             GlasmioBackdropHost(
                 modifier = Modifier
@@ -480,16 +480,23 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                     .then(gazeTracker)
             ) {
                 if (glasmio) {
-                    // Быстрый режим Glasmio: без backdrop-хоста, стекла и шейдеров;
-                    // остаются обои, Compose-анимации и лёгкий док.
+                    // Быстрый режим Glasmio: без backdrop-хоста и размытия, но все
+                    // Glasmio-компоненты и анимации остаются на месте.
+                    val quickBackdrop = remember { emptyBackdrop() }
                     WallpaperBackground(
                         wallpaperId = appearance.wallpaper,
                         customVersion = appearance.customWallpaperVersion,
                         modifier = Modifier.fillMaxSize()
                     )
-                    Box(Modifier.fillMaxSize().then(backTransform)) {
-                        tabContent()
-                        chrome(null)
+                    CompositionLocalProvider(
+                        LocalGlassBackdrop provides quickBackdrop,
+                        LocalBlurBackdrop provides quickBackdrop,
+                        LocalControlLensHostBackdrop provides quickBackdrop
+                    ) {
+                        Box(Modifier.fillMaxSize().then(backTransform)) {
+                            tabContent()
+                            chrome(null)
+                        }
                     }
                 } else {
                     // Miuix: обои входят в слой dockBackdrop, иначе размытие краёв и стекло

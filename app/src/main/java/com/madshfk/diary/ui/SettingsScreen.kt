@@ -637,7 +637,7 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Отключает стекло и backdrop Glasmio, а также размытие краёв и карточек в Miuix — максимальная лёгкость для слабых устройств. Анимации остаются",
+                            text = "Отключает размытие и стеклянные эффекты во всём приложении, включая док-бар. Стиль Glasmio и анимации сохраняются — максимальная лёгкость для слабых устройств",
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
@@ -729,7 +729,7 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
         }
 
         item {
-            AiSettingsCard(appearance = appearance, vm = vm)
+            AiSettingsCard(state = state, vm = vm)
         }
 
         item {
@@ -916,9 +916,10 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
 
 @Composable
 private fun AiSettingsCard(
-    appearance: com.madshfk.diary.data.AppearanceSettings,
+    state: UiState,
     vm: DiaryViewModel
 ) {
+    val appearance = state.appearance
     val context = LocalContext.current
     var key by remember(appearance.aiApiKey) { mutableStateOf(appearance.aiApiKey) }
     var baseUrl by remember(appearance.aiBaseUrl) { mutableStateOf(appearance.aiBaseUrl) }
@@ -1015,10 +1016,25 @@ private fun AiSettingsCard(
             }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
-                onClick = vm::clearAiMessages,
+                onClick = vm::requestClearAiHistory,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Очистить историю чата")
+                Text("Очистить историю чатов")
+            }
+            if (state.aiMemory.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Память ИИ: ${state.aiMemory.size} фактов",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = vm::requestClearAiMemory,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Очистить память ИИ")
+                }
             }
             Spacer(Modifier.height(6.dp))
             Text(
@@ -1032,7 +1048,7 @@ private fun AiSettingsCard(
                 else MiuixTheme.colorScheme.primary
             )
             Text(
-                text = "Хранятся только последние 24 сообщения; в запрос уходят последние 12.",
+                text = "История чатов и память ИИ хранятся на этом устройстве; в запрос уходят последние 12 сообщений текущего чата и сохранённые факты.",
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )

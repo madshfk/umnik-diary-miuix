@@ -16,7 +16,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +90,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -134,6 +137,7 @@ import kotlin.math.roundToInt
  * под ним (backdrop приходит из MainScreen); в Glasmio — стеклянная панель.
  * Если ИИ выключен в настройках, ничего не показывается.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AiAssistantHost(
     state: UiState,
@@ -144,6 +148,7 @@ fun AiAssistantHost(
     val appearance = state.appearance
     if (!appearance.aiEnabled) return
     val hasKey = appearance.aiApiKey.isNotBlank()
+    val squint = appearance.aiSquint
     var panelOpen by remember { mutableStateOf(false) }
     var panelMode by remember { mutableStateOf("chat") }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -205,6 +210,11 @@ fun AiAssistantHost(
                 ),
                 label = "aiFabScale"
             )
+            val fabAlpha by animateFloatAsState(
+                targetValue = if (squint) 0.12f else 1f,
+                animationSpec = tween(180),
+                label = "aiFabAlpha"
+            )
             Box(
                 modifier = Modifier
                     .offset { IntOffset(posX.roundToInt(), posY.roundToInt()) }
@@ -212,6 +222,7 @@ fun AiAssistantHost(
                     .graphicsLayer {
                         scaleX = buttonScale
                         scaleY = buttonScale
+                        alpha = fabAlpha
                     }
                     .pointerInput(rootSize, fabSizePx) {
                         detectDragGestures(
@@ -242,14 +253,19 @@ fun AiAssistantHost(
                         )
                     }
                     .clip(CircleShape)
-                    .clickable(
+                    .combinedClickable(
                         interactionSource = interaction,
-                        indication = null
-                    ) {
-                        tap()
-                        panelMode = if (hasKey) "chat" else "key"
-                        panelOpen = true
-                    }
+                        indication = null,
+                        onClick = {
+                            tap()
+                            panelMode = if (hasKey) "chat" else "key"
+                            panelOpen = true
+                        },
+                        onLongClick = {
+                            tap()
+                            vm.setAiSquint(!squint)
+                        }
+                    )
                     .semantics {
                         role = Role.Button
                         contentDescription = "ИИ-помощник"
@@ -265,7 +281,7 @@ fun AiAssistantHost(
                         contentAlignment = Alignment.Center
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            AiEyes()
+                            AiEyes(squint = squint)
                         }
                     }
                 } else {
@@ -276,7 +292,7 @@ fun AiAssistantHost(
                         contentAlignment = Alignment.Center
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            AiEyes()
+                            AiEyes(squint = squint)
                         }
                     }
                 }
@@ -383,7 +399,12 @@ private fun gazeShiftFor(
 }
 
 @Composable
-private fun AiEyes() {
+private fun AiEyes(squint: Boolean = false) {
+    val squintScale by animateFloatAsState(
+        targetValue = if (squint) 0.10f else 1f,
+        animationSpec = tween(180),
+        label = "aiSquint"
+    )
     val transition = rememberInfiniteTransition(label = "aiBlink")
     val eyeScale by transition.animateFloat(
         initialValue = 1f,
@@ -433,7 +454,7 @@ private fun AiEyes() {
             }
     ) {
         val eyeW = size.width * 0.18f
-        val eyeH = size.height * 0.38f * eyeScale.coerceAtLeast(0.06f)
+        val eyeH = size.height * 0.38f * eyeScale.coerceAtLeast(0.06f) * squintScale
         val cy = size.height * 0.5f + shiftY
         val dark = Color.Black
         listOf(size.width * 0.315f, size.width * 0.685f).forEach { cx ->
@@ -862,6 +883,7 @@ private fun AiChat(
     modifier: Modifier = Modifier
 ) {
     var input by remember { mutableStateOf("") }
+    var showHistory by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val messages = state.aiMessages
     val totalItems = messages.size + (if (state.aiBusy) 1 else 0) + (if (state.aiError != null) 1 else 0)
@@ -920,6 +942,32 @@ private fun AiChat(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
+        if (messages.isNotEmpty() || state.aiChats.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                DiaryFilterChip(
+                    selected = false,
+                    onClick = vm::newAiChat,
+                    label = {
+                        Text("＋ Новый чат", style = MiuixTheme.textStyles.footnote2)
+                    }
+                )
+                if (state.aiChats.isNotEmpty()) {
+                    DiaryFilterChip(
+                        selected = false,
+                        onClick = { showHistory = true },
+                        label = {
+                            Text("История (${state.aiChats.size})", style = MiuixTheme.textStyles.footnote2)
+                        }
+                    )
+                }
+            }
+        }
         if (messages.isEmpty() && !state.aiBusy) {
             Column(
                 modifier = Modifier
@@ -1055,7 +1103,7 @@ private fun AiChat(
                 }
             }
         }
-        if (messages.isNotEmpty()) {
+        if (messages.isNotEmpty() || state.aiChats.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1066,7 +1114,7 @@ private fun AiChat(
                     selected = false,
                     onClick = vm::requestClearAiHistory,
                     label = {
-                        Text("Очистить чат", style = MiuixTheme.textStyles.footnote2)
+                        Text("Очистить историю", style = MiuixTheme.textStyles.footnote2)
                     }
                 )
             }
@@ -1179,6 +1227,101 @@ private fun AiChat(
                         tint = if (canSend) MiuixTheme.colorScheme.onPrimary
                         else MiuixTheme.colorScheme.onSurfaceContainerVariant
                     )
+                }
+            }
+        }
+    }
+    if (showHistory) {
+        WindowDialog(
+            show = true,
+            onDismissRequest = { showHistory = false },
+            title = "История чатов",
+            summary = "Нажмите на чат, чтобы открыть его.",
+            cornerRadius = 24.dp
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    state.aiChats.forEach { chat ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    vm.selectAiChat(chat.id)
+                                    showHistory = false
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = chat.title,
+                                    style = MiuixTheme.textStyles.body2,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${chat.messages.size} сообщений",
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
+                                )
+                            }
+                            DeleteMessageButton(onClick = { vm.deleteAiChat(chat.id) })
+                        }
+                    }
+                }
+                if (state.aiMemory.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Память ИИ: ${state.aiMemory.size}",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        DiaryFilterChip(
+                            selected = false,
+                            onClick = {
+                                showHistory = false
+                                vm.requestClearAiMemory()
+                            },
+                            label = {
+                                Text("Очистить память", style = MiuixTheme.textStyles.footnote2)
+                            }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (state.aiChats.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                showHistory = false
+                                vm.requestClearAiHistory()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Очистить историю")
+                        }
+                    }
+                    DiaryButton(
+                        onClick = { showHistory = false },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Закрыть")
+                    }
                 }
             }
         }
