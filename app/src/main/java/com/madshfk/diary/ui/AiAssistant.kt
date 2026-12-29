@@ -429,7 +429,7 @@ private fun AiEyes() {
                 val width = coordinates.size.width.toFloat()
                 val height = coordinates.size.height.toFloat()
                 canvasSize = Size(width, height)
-                centerInRoot = coordinates.positionInRoot() + Offset(width / 2f, height / 2f)
+                centerInRoot = coordinates.localToRoot(Offset.Zero) + Offset(width / 2f, height / 2f)
             }
     ) {
         val eyeW = size.width * 0.18f

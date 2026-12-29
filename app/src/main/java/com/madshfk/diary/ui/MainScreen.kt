@@ -312,7 +312,8 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                             .fillMaxWidth()
                             .graphicsLayer { translationY = -diaryPanelOffsetPx }
                             .background(headerScrim)
-                            .onSizeChanged { height ->
+                            .onSizeChanged { measured ->
+                                val height = measured.height
                                 val wasHidden = !diaryPanelInitialized || diaryPanelHeightPx == 0 ||
                                     diaryPanelOffsetPx >= diaryPanelHeightPx - 1f
                                 diaryPanelHeightPx = height
