@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -101,6 +102,7 @@ import com.madshfk.diary.normalizeThinkingLevel
 import com.madshfk.diary.thinkingLevelTitle
 import io.github.neoruaa.glasmio.glass.GlassSurface
 import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
+import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
@@ -200,7 +202,17 @@ fun AiAssistantHost(
             .onSizeChanged { rootSize = it }
     ) {
         val ready = rootSize.width > 0 && !posX.isNaN() && !posY.isNaN()
-        if (!panelOpen && ready) {
+        AnimatedVisibility(
+            visible = !panelOpen && ready,
+            enter = fadeIn(tween(140)) + scaleIn(
+                initialScale = 0.9f,
+                animationSpec = folmeSpring(damping = 0.86f, response = 0.34f)
+            ),
+            exit = fadeOut(tween(110)) + scaleOut(
+                targetScale = 0.9f,
+                animationSpec = tween(110)
+            )
+        ) {
             val interaction = remember { MutableInteractionSource() }
             val buttonScale by animateFloatAsState(
                 targetValue = if (dragging) 1.1f else 1f,
@@ -305,13 +317,13 @@ fun AiAssistantHost(
             visible = panelOpen,
             modifier = Modifier.fillMaxSize(),
             enter = fadeIn(tween(180)) + scaleIn(
-                initialScale = 0.96f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
+                initialScale = 0.94f,
+                animationSpec = folmeSpring(damping = 0.9f, response = 0.36f)
             ),
-            exit = fadeOut(tween(140))
+            exit = fadeOut(tween(140)) + scaleOut(
+                targetScale = 0.97f,
+                animationSpec = tween(140)
+            )
         ) {
             AiFullscreen(
                 state = state,
@@ -839,6 +851,7 @@ private fun ThinkingLevelButton(
             Box(
                 modifier = Modifier
                     .size(48.dp)
+                    .pressScale(interaction, pressedScale = 0.9f)
                     .clip(CircleShape)
                     .background(MiuixTheme.colorScheme.secondaryContainer)
                     .clickable(interactionSource = interaction, indication = null) { open() }

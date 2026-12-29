@@ -127,17 +127,11 @@ fun cardDensityScale(id: String): Float = when (id) {
 fun cardSpacing(base: Dp = 10.dp): Dp =
     base * cardDensityScale(LocalCardDensity.current) * LocalAppearance.current.cardSpacing
 
-fun headerSizeScale(id: String): Float = when (id) {
-    "small" -> 0.86f
-    "large" -> 1.20f
-    else -> 1f
-}
-
 @Composable
 fun headerTextStyle(): TextStyle {
     val appearance = LocalAppearance.current
     val base = MaterialTheme.typography.headlineSmall
-    val factor = headerSizeScale(appearance.headerSize)
+    val factor = appearance.headerScale.coerceIn(0.2f, 1.4f)
     return base.copy(
         fontSize = if (base.fontSize.isSpecified) base.fontSize * factor else base.fontSize,
         lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * factor else base.lineHeight

@@ -36,7 +36,7 @@ data class AppearanceSettings(
     val customWallpaperVersion: Long = 0L,
     // Расширенные настройки (для специалистов)
     val themeMode: String = "system",
-    val headerSize: String = "normal",
+    val headerScale: Float = 1f,
     val headerScrim: Float = 0.82f,
     val blurTopHeight: Float = 16f,
     val blurBottomHeight: Float = 10f,
@@ -86,7 +86,15 @@ class SettingsStore(context: Context) {
         blurBottom = prefs.getBoolean("blur_bottom", true),
         customWallpaperVersion = prefs.getLong("custom_wallpaper_version", 0L),
         themeMode = prefs.getString("theme_mode", "system") ?: "system",
-        headerSize = prefs.getString("header_size", "normal") ?: "normal",
+        headerScale = if (prefs.contains("header_scale")) {
+            prefs.getFloat("header_scale", 1f).coerceIn(0.2f, 1.4f)
+        } else {
+            when (prefs.getString("header_size", "normal")) {
+                "small" -> 0.86f
+                "large" -> 1.20f
+                else -> 1f
+            }
+        },
         headerScrim = prefs.getFloat("header_scrim", 0.82f).coerceIn(0f, 1f),
         blurTopHeight = prefs.getFloat("blur_top_height", 16f).coerceIn(0f, 40f),
         blurBottomHeight = prefs.getFloat("blur_bottom_height", 10f).coerceIn(4f, 40f),
@@ -132,7 +140,7 @@ class SettingsStore(context: Context) {
             .putBoolean("blur_bottom", settings.blurBottom)
             .putLong("custom_wallpaper_version", settings.customWallpaperVersion)
             .putString("theme_mode", settings.themeMode)
-            .putString("header_size", settings.headerSize)
+            .putFloat("header_scale", settings.headerScale.coerceIn(0.2f, 1.4f))
             .putFloat("header_scrim", settings.headerScrim.coerceIn(0f, 1f))
             .putFloat("blur_top_height", settings.blurTopHeight.coerceIn(0f, 40f))
             .putFloat("blur_bottom_height", settings.blurBottomHeight.coerceIn(4f, 40f))

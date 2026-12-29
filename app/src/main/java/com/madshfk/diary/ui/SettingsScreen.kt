@@ -107,12 +107,6 @@ private val themeModePresets = listOf(
     "oled" to "OLED чёрная"
 )
 
-private val headerSizePresets = listOf(
-    "small" to "Меньше",
-    "normal" to "Нормально",
-    "large" to "Больше"
-)
-
 @Composable
 private fun HapticSwitch(
     checked: Boolean,
@@ -1190,21 +1184,14 @@ private fun AdvancedHeaderCard(
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceContainerVariant
         )
-        Spacer(Modifier.height(8.dp))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            headerSizePresets.forEach { (value, title) ->
-                DiaryFilterChip(
-                    selected = appearance.headerSize == value,
-                    onClick = { vm.setHeaderSize(value) },
-                    label = { Text(title) }
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
+        SettingSliderRow(
+            title = "Размер заголовка",
+            subtitle = "Масштаб заголовков экранов",
+            valueText = "${(appearance.headerScale * 100).roundToInt()}%",
+            value = appearance.headerScale,
+            range = 0.2f..1.4f,
+            onChange = vm::setHeaderScale
+        )
         SettingSliderRow(
             title = "Плотность подложки заголовка",
             subtitle = "Непрозрачность фона под заголовком (0% — полностью прозрачная)",

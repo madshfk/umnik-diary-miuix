@@ -69,6 +69,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 data class SearchDayResult(
     val date: LocalDate,
@@ -663,7 +664,9 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setThemeMode(mode: String) = updateAppearance { it.copy(themeMode = mode) }
 
-    fun setHeaderSize(id: String) = updateAppearance { it.copy(headerSize = id) }
+    fun setHeaderScale(value: Float) = updateAppearance {
+        it.copy(headerScale = value.coerceIn(0.2f, 1.4f))
+    }
 
     fun setHeaderScrim(value: Float) = updateAppearance {
         it.copy(headerScrim = value.coerceIn(0f, 1f))
@@ -1022,7 +1025,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
         sb.appendLine("Текущее состояние приложения:")
         sb.appendLine("- Открыт экран: «$tabName»; выбранная дата: ${s.selectedDate}.")
         sb.appendLine("- Дизайн: ${if (a.designMode == "glasmio") "Glasmio" else "Miuix"}; тема: ${a.themeMode}; палитра: ${a.palette}; акцент: ${a.accent}; обои: ${a.wallpaper}.")
-        sb.appendLine("- Шапка: ${a.headerSize}; плотность карточек: ${a.cardDensity}; компактный режим: ${onOffLabel(a.compactMode)}; быстрый режим: ${onOffLabel(a.quickMode)}.")
+        sb.appendLine("- Шапка: ${(a.headerScale * 100).roundToInt()}%; плотность карточек: ${a.cardDensity}; компактный режим: ${onOffLabel(a.compactMode)}; быстрый режим: ${onOffLabel(a.quickMode)}.")
         sb.appendLine("- Масштаб интерфейса: ${a.uiScale}; шрифт: ${a.fontScale}; размытие: ${a.blurStrength}; затемнение шапки: ${a.headerScrim}; скругление карточек: ${a.cardCorner}.")
         sb.appendLine("- Стеклянные карточки: ${onOffLabel(a.cardBlurEnabled)}; подписи дока: ${onOffLabel(a.dockLabels)}; анимации: ${onOffLabel(a.animations)}; состав дока: ${a.dockItems}.")
         sb.appendLine("- Вибрация: ${onOffLabel(a.hapticsEnabled)} (сила ${a.hapticStrength}); сокращённые уроки: ${onOffLabel(a.shortenedLessons)}; напоминания: ${onOffLabel(a.remindersEnabled)}.")
@@ -1149,8 +1152,14 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 "set_header_size" -> {
                     val size = call.str("size")?.lowercase(Locale.ROOT)
-                    if (size !in setOf("small", "normal", "large")) return "Неизвестный размер шапки: $size"
-                    setHeaderSize(size!!)
+                    val scale = when (size) {
+                        "small" -> 0.86f
+                        "normal" -> 1f
+                        "large" -> 1.2f
+                        null -> call.floatOrNull() ?: call.floatOrNull("size")
+                        else -> size.toFloatOrNull()
+                    } ?: return "Неизвестный размер шапки: ${size ?: call.floatOrNull()}"
+                    setHeaderScale(scale)
                     "✓ Размер шапки изменён"
                 }
                 "set_card_density" -> {
@@ -1546,7 +1555,7 @@ class DiaryViewModel(app: Application) : AndroidViewModel(app) {
     fun resetAdvancedAppearance() = updateAppearance {
         it.copy(
             themeMode = "system",
-            headerSize = "normal",
+            headerScale = 1f,
             headerScrim = 0.82f,
             blurTopHeight = 16f,
             blurBottomHeight = 10f,

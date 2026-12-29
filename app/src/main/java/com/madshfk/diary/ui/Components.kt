@@ -59,6 +59,7 @@ import com.kyant.capsule.ContinuousRoundedRectangle
 import io.github.neoruaa.glasmio.glass.GlassSurface
 import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
+import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -223,10 +224,7 @@ fun Modifier.pressScale(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = folmeSpring(damping = 0.78f, response = 0.28f),
         label = "pressScale"
     )
     return this.graphicsLayer {
@@ -246,10 +244,7 @@ fun Modifier.bouncyClickable(
     val tap = rememberTapHaptic()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = folmeSpring(damping = 0.78f, response = 0.28f),
         label = "bouncyClickScale"
     )
     return this
@@ -469,17 +464,11 @@ fun AppearItem(
                 delayMillis = index.coerceAtMost(8) * 35
             )
         ) + slideInVertically(
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMediumLow
-            ),
+            animationSpec = folmeSpring(damping = 0.86f, response = 0.38f),
             initialOffsetY = { it / 3 }
         ) + scaleIn(
             initialScale = 0.94f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMediumLow
-            )
+            animationSpec = folmeSpring(damping = 0.84f, response = 0.36f)
         )
     ) {
         content()
@@ -553,22 +542,15 @@ fun FilledTonalButton(
         },
         modifier = modifier.then(Modifier.quickGlass(shape, quick)),
         enabled = enabled,
-        cornerRadius = 16.dp,
-        minHeight = 44.dp,
-        colors = ButtonDefaults.buttonColors(
-            color = if (quick) MiuixTheme.colorScheme.secondaryVariant.copy(alpha = 0.72f)
-            else MiuixTheme.colorScheme.secondaryVariant,
-            contentColor = MiuixTheme.colorScheme.onSecondaryVariant,
-            disabledColor = MiuixTheme.colorScheme.disabledSecondaryVariant,
-            disabledContentColor = MiuixTheme.colorScheme.disabledOnSecondaryVariant
-        ),
-        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+        colors = if (quick) ButtonDefaults.buttonColors(
+            color = MiuixTheme.colorScheme.secondaryVariant.copy(alpha = 0.72f)
+        ) else ButtonDefaults.buttonColors(),
         interactionSource = interactionSource,
         content = content
     )
 }
 
-/** Miuix-кнопка с тонкой обводкой (аналог OutlinedButton), HyperOS 4 CN. */
+/** Вторичная кнопка Miuix (стандартный серый squircle-стиль библиотеки). */
 @Composable
 fun OutlinedButton(
     onClick: () -> Unit,
@@ -585,24 +567,11 @@ fun OutlinedButton(
             tap()
             onClick()
         },
-        modifier = modifier
-            .then(Modifier.quickGlass(shape, quick))
-            .border(
-                width = 1.dp,
-                color = MiuixTheme.colorScheme.outline.copy(alpha = 0.65f),
-                shape = RoundedCornerShape(16.dp)
-            ),
+        modifier = modifier.then(Modifier.quickGlass(shape, quick)),
         enabled = enabled,
-        cornerRadius = 16.dp,
-        minHeight = 44.dp,
-        colors = ButtonDefaults.buttonColors(
-            color = if (quick) MiuixTheme.colorScheme.secondaryVariant.copy(alpha = 0.48f)
-            else MiuixTheme.colorScheme.secondaryVariant,
-            contentColor = MiuixTheme.colorScheme.onSecondaryVariant,
-            disabledColor = MiuixTheme.colorScheme.disabledSecondaryVariant,
-            disabledContentColor = MiuixTheme.colorScheme.disabledOnSecondaryVariant
-        ),
-        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+        colors = if (quick) ButtonDefaults.buttonColors(
+            color = MiuixTheme.colorScheme.secondaryVariant.copy(alpha = 0.48f)
+        ) else ButtonDefaults.buttonColors(),
         interactionSource = interactionSource,
         content = content
     )
@@ -649,7 +618,7 @@ fun DiaryButton(
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(16.dp),
     interactionSource: MutableInteractionSource? = null,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+    contentPadding: PaddingValues = ButtonDefaults.InsideMargin,
     content: @Composable RowScope.() -> Unit
 ) {
     val tap = rememberTapHaptic()
@@ -661,8 +630,6 @@ fun DiaryButton(
         },
         modifier = modifier.then(Modifier.quickGlass(shape, quick)),
         enabled = enabled,
-        cornerRadius = 16.dp,
-        minHeight = 44.dp,
         colors = if (quick) ButtonDefaults.buttonColors(
             color = MiuixTheme.colorScheme.primary.copy(alpha = 0.80f)
         ) else ButtonDefaults.buttonColorsPrimary(),

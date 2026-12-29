@@ -1,6 +1,7 @@
 package com.madshfk.diary.ui
 
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.anim.folmeSpring
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -1077,18 +1078,12 @@ private fun DaySchedulePage(
         if (noteOpen && noteCardHeight > 0) {
             noteProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = 0.86f,
-                    stiffness = Spring.StiffnessMediumLow
-                )
+                animationSpec = folmeSpring(damping = 0.86f, response = 0.38f)
             )
         } else if (!noteOpen && noteComposed) {
             noteProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = 0.92f,
-                    stiffness = Spring.StiffnessMedium
-                )
+                animationSpec = folmeSpring(damping = 0.92f, response = 0.34f)
             )
             noteComposed = false
             noteCardWidth = 0

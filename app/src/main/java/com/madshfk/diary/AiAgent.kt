@@ -107,7 +107,7 @@ object AiAgent {
 - set_accent {"accent":"auto"|"blue"|"violet"|"green"|"orange"|"rose"|"teal"}
 - set_wallpaper {"wallpaper":"default"|"aurora"|"sunset"|"ocean"|"forest"|"lavender"|"graphite"}
 - set_design_mode {"mode":"miuix"|"glasmio"}
-- set_header_size {"size":"small"|"normal"|"large"}
+- set_header_size {"value":0.2..1.4} — размер заголовка (или size: small|normal|large)
 - set_card_density {"density":"compact"|"normal"|"spacious"}
 - set_ui_scale {"value":0.75..1.4}
 - set_font_scale {"value":0.8..1.4}

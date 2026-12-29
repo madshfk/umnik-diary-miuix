@@ -320,8 +320,6 @@ fun FloatingDock(
 
     val appearance = LocalAppearance.current
     val quickMode = appearance.quickMode
-    val hyperos = appearance.palette == "hyperos"
-    val hyperosPrimary = MiuixTheme.colorScheme.primary
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter
@@ -335,13 +333,10 @@ fun FloatingDock(
                 handle(id)
             },
             backdrop = if (quickMode) null else backdrop,
-            selectedColor = if (hyperos) hyperosPrimary
-            else if (MiuixTheme.isDynamicColor) hyperosPrimary
+            selectedColor = if (MiuixTheme.isDynamicColor) MiuixTheme.colorScheme.primary
             else MiuixTheme.colorScheme.onBackground,
-            indicatorColor = if (hyperos) hyperosPrimary.copy(alpha = 0.16f)
-            else GlassNavigationBarDefaults.indicatorColor(),
-            indicatorPressedColor = if (hyperos) hyperosPrimary.copy(alpha = 0.28f)
-            else GlassNavigationBarDefaults.indicatorPressedColor(),
+            indicatorColor = GlassNavigationBarDefaults.indicatorColor(),
+            indicatorPressedColor = GlassNavigationBarDefaults.indicatorPressedColor(),
             modifier = Modifier
                 .then(
                     if (maxWidthDp != null) {
