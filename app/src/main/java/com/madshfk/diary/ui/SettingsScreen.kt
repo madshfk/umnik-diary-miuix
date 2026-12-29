@@ -607,7 +607,8 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Стеклянное размытие карточек в Miuix (в Glasmio карточки уже стеклянные)",
+                            text = if (appearance.quickMode) "Отключено в быстром режиме"
+                            else "Стеклянное размытие карточек в Miuix",
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
@@ -615,7 +616,8 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     Spacer(Modifier.width(12.dp))
                     HapticSwitch(
                         checked = appearance.cardBlurEnabled,
-                        onCheckedChange = vm::setCardBlurEnabled
+                        onCheckedChange = vm::setCardBlurEnabled,
+                        enabled = !appearance.quickMode
                     )
                 }
             }
@@ -635,7 +637,7 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Отключает размытие краёв и карточек в Miuix — меньше нагрузка и расход батареи. Стекло Glasmio остаётся",
+                            text = "Отключает стекло и backdrop Glasmio, а также размытие краёв и карточек в Miuix — максимальная лёгкость для слабых устройств. Анимации остаются",
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                         )
@@ -704,18 +706,22 @@ fun SettingsScreen(state: UiState, vm: DiaryViewModel, topInset: Dp = 0.dp) {
                     Spacer(Modifier.height(6.dp))
                     SettingSliderRow(
                         title = "Прозрачность дока",
-                        subtitle = "100% — максимально прозрачное стекло, 0% — плотная дымка",
+                        subtitle = if (appearance.quickMode) "Отключено в быстром режиме"
+                        else "100% — максимально прозрачное стекло, 0% — плотная дымка",
                         valueText = "${(appearance.glasmioDockTransparency * 100).roundToInt()}%",
                         value = appearance.glasmioDockTransparency,
                         range = 0f..1f,
+                        enabled = !appearance.quickMode,
                         onChange = vm::setGlasmioDockTransparency
                     )
                     SettingSliderRow(
                         title = "Размытие дока",
-                        subtitle = "Дополнительное размытие фона под доком Glasmio",
+                        subtitle = if (appearance.quickMode) "Отключено в быстром режиме"
+                        else "Дополнительное размытие фона под доком Glasmio",
                         valueText = "${(appearance.glasmioDockBlur * 100).roundToInt()}%",
                         value = appearance.glasmioDockBlur,
                         range = 0f..1f,
+                        enabled = !appearance.quickMode,
                         onChange = vm::setGlasmioDockBlur
                     )
                 }
@@ -1357,6 +1363,7 @@ private fun SettingSliderRow(
     valueText: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
+    enabled: Boolean = true,
     onChange: (Float) -> Unit
 ) {
     Spacer(Modifier.height(8.dp))
@@ -1384,6 +1391,7 @@ private fun SettingSliderRow(
         value = value,
         onValueChange = onChange,
         valueRange = range,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
     )
 }

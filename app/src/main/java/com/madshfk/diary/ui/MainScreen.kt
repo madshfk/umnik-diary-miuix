@@ -41,8 +41,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +65,7 @@ import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop as glasmio
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop as rememberGlasmioLayerBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -88,7 +92,30 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
     var diaryTitleHeightPx by remember { mutableIntStateOf(0) }
     var diaryPanelHeightPx by remember { mutableIntStateOf(0) }
     var diaryPanelOffsetPx by remember { mutableFloatStateOf(0f) }
+    var diaryPanelInitialized by remember { mutableStateOf(false) }
     var diaryPanelSettling by remember { mutableStateOf(false) }
+    var diaryHintReady by remember { mutableStateOf(false) }
+    val gazeTarget = remember { mutableStateOf<Offset?>(null) }
+    val gazeTracker = Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val pressed = event.changes.firstOrNull { it.pressed }
+                if (pressed != null) {
+                    gazeTarget.value = pressed.position
+                } else if (gazeTarget.value != null) {
+                    gazeTarget.value = null
+                }
+            }
+        }
+    }
+    LaunchedEffect(state.diaryLoading, state.diaryFetchedAt, state.diaryOffline, state.diary) {
+        if (!state.diaryLoading && state.diary != null &&
+            state.diaryFetchedAt != null && !state.diaryOffline
+        ) {
+            diaryHintReady = true
+        }
+    }
     var rootHeightPx by remember { mutableIntStateOf(0) }
     var searchAnchor by remember { mutableStateOf(Rect.Zero) }
     val density = LocalDensity.current
@@ -102,6 +129,12 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
     var backProgress by remember { mutableFloatStateOf(0f) }
     var backEdgeLeft by remember { mutableStateOf(true) }
     val canPredictiveBack = state.tab != 0 && expanded == null && !state.searchOpen
+    LaunchedEffect(state.tab) {
+        if (state.tab == 0 && diaryPanelInitialized && diaryPanelHeightPx > 0) {
+            diaryPanelOffsetPx = diaryPanelHeightPx.toFloat()
+            diaryPanelSettling = false
+        }
+    }
     PredictiveBackHandler(enabled = canPredictiveBack) { progress ->
         try {
             progress.collect { event ->
@@ -279,7 +312,20 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                             .fillMaxWidth()
                             .graphicsLayer { translationY = -diaryPanelOffsetPx }
                             .background(headerScrim)
-                            .onSizeChanged { diaryPanelHeightPx = it.height }
+                            .onSizeChanged { height ->
+                                val wasHidden = !diaryPanelInitialized || diaryPanelHeightPx == 0 ||
+                                    diaryPanelOffsetPx >= diaryPanelHeightPx - 1f
+                                diaryPanelHeightPx = height
+                                when {
+                                    !diaryPanelInitialized -> {
+                                        diaryPanelOffsetPx = height.toFloat()
+                                        diaryPanelInitialized = true
+                                    }
+                                    wasHidden -> diaryPanelOffsetPx = height.toFloat()
+                                    else -> diaryPanelOffsetPx =
+                                        diaryPanelOffsetPx.coerceIn(0f, height.toFloat())
+                                }
+                            }
                             .verticalDragAnywhere(
                                 onDrag = { delta -> dragDiaryPanel(delta) },
                                 onDragEnd = { finishDiaryPanelDrag() },
@@ -312,29 +358,27 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
             }
         }
 
-        if (state.tab == 0 && diaryPanelHeightPx > 0 && panelHiddenFraction > 0.05f) {
+        if (state.tab == 0 && diaryHintReady && diaryPanelHeightPx > 0 &&
+            panelHiddenFraction > 0.05f
+        ) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = with(density) { diaryTitleHeightPx.toDp() } + 4.dp)
-                    .size(width = 72.dp, height = 28.dp)
                     .clip(RoundedCornerShape(14.dp))
+                    .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
                     .clickable { settleDiaryPanel(0f) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
                     .semantics {
                         role = Role.Button
-                        contentDescription = "Показать панель"
+                        contentDescription = "Развернуть панель"
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 40.dp, height = 4.dp)
-                        .clip(CircleShape)
-                        .background(
-                            MiuixTheme.colorScheme.onSurface.copy(
-                                alpha = 0.42f * panelHiddenFraction
-                            )
-                        )
+                Text(
+                    text = "▾ Развернуть панель",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant
                 )
             }
         }
@@ -385,15 +429,17 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
 
     CompositionLocalProvider(
         LocalAppearance provides appearance,
-        LocalBottomInset provides bottomInset
+        LocalBottomInset provides bottomInset,
+        LocalGazeTarget provides gazeTarget
     ) {
-        val useGlasmioHost = glasmio
+        val useGlasmioHost = useGlasmioGlass(appearance)
         if (useGlasmioHost) {
             GlasmioBackdropHost(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MiuixTheme.colorScheme.background)
-                    .onSizeChanged { rootHeightPx = it.height },
+                    .onSizeChanged { rootHeightPx = it.height }
+                    .then(gazeTracker),
                 sampledContent = { _ ->
                     Box(Modifier.fillMaxSize()) {
                         Box(
@@ -430,9 +476,11 @@ fun MainScreen(state: UiState, vm: DiaryViewModel) {
                     .fillMaxSize()
                     .background(MiuixTheme.colorScheme.background)
                     .onSizeChanged { rootHeightPx = it.height }
+                    .then(gazeTracker)
             ) {
                 if (glasmio) {
-                    // Сюда больше не попадаем: Glasmio всегда идёт через GlasmioBackdropHost.
+                    // Быстрый режим Glasmio: без backdrop-хоста, стекла и шейдеров;
+                    // остаются обои, Compose-анимации и лёгкий док.
                     WallpaperBackground(
                         wallpaperId = appearance.wallpaper,
                         customVersion = appearance.customWallpaperVersion,

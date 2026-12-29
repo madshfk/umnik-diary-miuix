@@ -353,7 +353,7 @@ fun ExpressiveCard(
     val cardColor = baseColor.copy(alpha = baseColor.alpha * appearance.cardOpacity.coerceIn(0.55f, 1f))
     val shape = ContinuousRoundedRectangle(radius)
     val backdrop = LocalMiuixBackdrop.current
-    val useGlass = glassBlur && appearance.cardBlurEnabled && backdrop != null
+    val useGlass = glassBlur && appearance.cardBlurEnabled && backdrop != null && !appearance.quickMode
     val glassModifier = if (useGlass && backdrop != null) {
         Modifier.glass(
             backdrop = backdrop,

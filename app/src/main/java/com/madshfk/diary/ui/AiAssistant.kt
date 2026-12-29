@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -121,6 +122,8 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 import top.yukonga.miuix.kmp.window.WindowListPopup
+import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
@@ -261,7 +264,7 @@ fun AiAssistantHost(
                         navigationSurfaceColor = MiuixTheme.colorScheme.primary,
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             AiEyes()
                         }
                     }
@@ -272,7 +275,7 @@ fun AiAssistantHost(
                             .background(MiuixTheme.colorScheme.primary),
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             AiEyes()
                         }
                     }
@@ -339,6 +342,46 @@ fun AiAssistantHost(
     }
 }
 
+private fun gazeShiftFor(
+    canvas: Size,
+    centerInRoot: Offset,
+    fingerInRoot: Offset?
+): Offset {
+    if (fingerInRoot == null || canvas.width <= 0f || canvas.height <= 0f) return Offset.Zero
+    val radius = minOf(canvas.width, canvas.height) / 2f
+    val padding = radius * 0.055f
+    val eyeW = canvas.width * 0.18f
+    val eyeH = canvas.height * 0.38f
+    val halfW = eyeW / 2f
+    val halfH = eyeH / 2f
+    val baseOffset = canvas.width * 0.185f
+    val dx = fingerInRoot.x - centerInRoot.x
+    val dy = fingerInRoot.y - centerInRoot.y
+    val len = hypot(dx, dy)
+    if (len < 0.001f) return Offset.Zero
+    val dirX = dx / len
+    val dirY = dy / len
+    val strength = (len / (radius * 1.5f)).coerceIn(0f, 1f)
+    if (strength <= 0.001f) return Offset.Zero
+    val maxShift = radius * 0.5f
+    var lo = 0f
+    var hi = 1f
+    repeat(10) {
+        val mid = (lo + hi) / 2f
+        val sx = dirX * maxShift * mid * strength
+        val sy = dirY * maxShift * mid * strength
+        val fits = hypot(
+            baseOffset + abs(sx) + halfW,
+            abs(sy) + halfH
+        ) <= radius - padding
+        if (fits) lo = mid else hi = mid
+    }
+    return Offset(
+        dirX * maxShift * lo * strength,
+        dirY * maxShift * lo * strength
+    )
+}
+
 @Composable
 private fun AiEyes() {
     val transition = rememberInfiniteTransition(label = "aiBlink")
@@ -357,17 +400,48 @@ private fun AiEyes() {
         ),
         label = "aiEyeScale"
     )
-    Canvas(Modifier.fillMaxSize()) {
-        val eyeW = size.width * 0.17f
-        val eyeH = size.height * 0.36f * eyeScale.coerceAtLeast(0.06f)
-        val cy = size.height * 0.5f
+    val finger = LocalGazeTarget.current?.value
+    var centerInRoot by remember { mutableStateOf(Offset.Zero) }
+    var canvasSize by remember { mutableStateOf(Size.Zero) }
+    val targetShift = remember(finger, centerInRoot, canvasSize) {
+        gazeShiftFor(canvasSize, centerInRoot, finger)
+    }
+    val shiftX by animateFloatAsState(
+        targetValue = targetShift.x,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "aiGazeX"
+    )
+    val shiftY by animateFloatAsState(
+        targetValue = targetShift.y,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "aiGazeY"
+    )
+    Canvas(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coordinates ->
+                val width = coordinates.size.width.toFloat()
+                val height = coordinates.size.height.toFloat()
+                canvasSize = Size(width, height)
+                centerInRoot = coordinates.positionInRoot() + Offset(width / 2f, height / 2f)
+            }
+    ) {
+        val eyeW = size.width * 0.18f
+        val eyeH = size.height * 0.38f * eyeScale.coerceAtLeast(0.06f)
+        val cy = size.height * 0.5f + shiftY
         val dark = Color.Black
-        listOf(size.width * 0.34f, size.width * 0.66f).forEach { cx ->
+        listOf(size.width * 0.315f, size.width * 0.685f).forEach { cx ->
             drawRoundRect(
                 color = dark,
-                topLeft = Offset(cx - eyeW / 2f, cy - eyeH / 2f),
+                topLeft = Offset(cx + shiftX - eyeW / 2f, cy - eyeH / 2f),
                 size = Size(eyeW, eyeH),
-                cornerRadius = CornerRadius(eyeW / 2f, eyeW / 2f)
+                cornerRadius = CornerRadius(eyeW / 2f, minOf(eyeW, eyeH) / 2f)
             )
         }
     }
@@ -863,7 +937,7 @@ private fun AiChat(
                         .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         AiEyes()
                     }
                 }

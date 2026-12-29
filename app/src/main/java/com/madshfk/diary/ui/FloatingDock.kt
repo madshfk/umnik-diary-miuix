@@ -1,19 +1,31 @@
 package com.madshfk.diary.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.geometry.Rect
@@ -43,6 +55,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
 import io.github.neoruaa.glasmio.ui.GlasmioNavigationBarStyle
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
@@ -52,6 +65,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Starred
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private fun miuixDockIcon(id: String): ImageVector = when (id) {
     "diary" -> MiuixIcons.Symbol.Book.toImageVector()
@@ -129,6 +143,89 @@ private class BlurredBackdrop(
 
 private val mainTabIds = setOf("diary", "marks", "profile", "settings")
 
+@Composable
+private fun QuickFloatingDock(
+    items: List<String>,
+    selectedId: String,
+    compact: Boolean,
+    showLabels: Boolean,
+    maxWidthDp: Int?,
+    modifier: Modifier,
+    onPick: (String) -> Unit
+) {
+    val tap = rememberTapHaptic()
+    val selectedKey = if (selectedId in items) selectedId else items.first()
+    val sideMargin = if (compact) 12.dp else 20.dp
+    val bottomMargin = if (compact) 8.dp else 14.dp
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Row(
+            modifier = Modifier
+                .then(
+                    if (maxWidthDp != null) {
+                        Modifier.widthIn(max = maxWidthDp.dp).fillMaxWidth()
+                    } else {
+                        Modifier.fillMaxWidth()
+                    }
+                )
+                .padding(horizontal = sideMargin)
+                .padding(bottom = bottomMargin)
+                .navigationBarsPadding()
+                .clip(RoundedCornerShape(if (compact) 22.dp else 29.dp))
+                .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f))
+                .padding(horizontal = 6.dp, vertical = if (compact) 4.dp else 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items.forEach { id ->
+                val selected = id == selectedKey
+                val scale by animateFloatAsState(
+                    targetValue = if (selected) 1.04f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    ),
+                    label = "quickDockSelect_$id"
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .clip(RoundedCornerShape(if (compact) 18.dp else 23.dp))
+                        .background(
+                            if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            else Color.Transparent
+                        )
+                        .clickable {
+                            tap()
+                            onPick(id)
+                        }
+                        .padding(vertical = if (compact) 5.dp else 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    SfIcon(
+                        symbol = glasmioDockIcon(id, selected),
+                        contentDescription = dockSpec(id).label,
+                        size = if (compact) 20.dp else 22.dp
+                    )
+                    if (showLabels && !compact) {
+                        Text(
+                            text = dockSpec(id).label,
+                            style = MiuixTheme.textStyles.footnote2,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 /**
  * Нижний док. В режиме Miuix — жидкое стекло Miuix 0.9.5 ([GlassNavigationBar]),
  * в режиме Glasmio — нативная панель Glasmio ([GlasmioNavigationBar] /
@@ -160,6 +257,18 @@ fun FloatingDock(
 
     if (glasmio) {
         val appAppearance = LocalAppearance.current
+        if (appAppearance.quickMode) {
+            QuickFloatingDock(
+                items = safeItems,
+                selectedId = selectedId,
+                compact = compact,
+                showLabels = showLabels,
+                maxWidthDp = maxWidthDp,
+                modifier = modifier,
+                onPick = { id -> handle(id) }
+            )
+            return
+        }
         val baseGlassAppearance = LocalGlassAppearance.current
         val baseBackdrop = LocalGlassBackdrop.current
         val dockGlassAppearance = remember(baseGlassAppearance, appAppearance.glasmioDockTransparency) {

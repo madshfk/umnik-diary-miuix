@@ -17,6 +17,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -102,12 +103,13 @@ val LocalBottomInset = compositionLocalOf { 130.dp }
 val LocalIsDarkTheme = compositionLocalOf { false }
 val LocalOled = compositionLocalOf { false }
 val LocalMiuixBackdrop = compositionLocalOf<Backdrop?> { null }
+val LocalGazeTarget = compositionLocalOf<State<Offset?>?> { null }
 
 fun isGlasmioDesign(appearance: AppearanceSettings): Boolean = appearance.designMode == "glasmio"
 
-/** Glasmio всегда использует настоящий стеклянный материал и backdrop-хост библиотеки. */
+/** В быстром режиме Glasmio остаётся без стекла и backdrop — только лёгкие поверхности и анимации. */
 fun useGlasmioGlass(appearance: AppearanceSettings): Boolean =
-    appearance.designMode == "glasmio"
+    appearance.designMode == "glasmio" && !appearance.quickMode
 
 /**
  * Подбирает читаемый оттенок акцента: в тёмной теме осветляет слишком тёмный цвет,
@@ -279,8 +281,8 @@ fun DiaryTheme(
             isDark = dark,
             colorScheme = glasmioScheme,
             appearance = GlassAppearance(
-                liquidGlassEnabled = true,
-                reduceTransparency = false,
+                liquidGlassEnabled = !appearance.quickMode,
+                reduceTransparency = appearance.quickMode,
                 glassDiffusion = 0.5f
             )
         ) {
