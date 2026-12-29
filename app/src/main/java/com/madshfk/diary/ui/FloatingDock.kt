@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
@@ -46,6 +48,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioNavigationBarStyle
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
@@ -227,6 +230,12 @@ fun FloatingDock(
                         .padding(horizontal = sideMargin)
                         .padding(bottom = bottomMargin)
                         .navigationBarsPadding()
+                        .then(
+                            Modifier.quickGlass(
+                                RoundedCornerShape(percent = 50),
+                                appAppearance.quickMode
+                            )
+                        )
                 )
             } else {
                 val trailingKey = actions.first()
@@ -256,6 +265,12 @@ fun FloatingDock(
                         )
                         .padding(bottom = bottomMargin)
                         .navigationBarsPadding()
+                        .then(
+                            Modifier.quickGlass(
+                                RoundedCornerShape(percent = 50),
+                                appAppearance.quickMode
+                            )
+                        )
                 )
             }
             if (extraActions.isNotEmpty()) {
@@ -274,6 +289,7 @@ fun FloatingDock(
                                 tap()
                                 onAction(id)
                             },
+                            modifier = Modifier.quickGlass(CircleShape, appAppearance.quickMode),
                             size = 44.dp
                         ) {
                             SfIcon(
@@ -302,7 +318,10 @@ fun FloatingDock(
     }
     val selectedNavIndex = safeItems.indexOf(selectedId).coerceAtLeast(0)
 
-    val quickMode = LocalAppearance.current.quickMode
+    val appearance = LocalAppearance.current
+    val quickMode = appearance.quickMode
+    val hyperos = appearance.palette == "hyperos"
+    val hyperosPrimary = MiuixTheme.colorScheme.primary
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter
@@ -316,6 +335,13 @@ fun FloatingDock(
                 handle(id)
             },
             backdrop = if (quickMode) null else backdrop,
+            selectedColor = if (hyperos) hyperosPrimary
+            else if (MiuixTheme.isDynamicColor) hyperosPrimary
+            else MiuixTheme.colorScheme.onBackground,
+            indicatorColor = if (hyperos) hyperosPrimary.copy(alpha = 0.16f)
+            else GlassNavigationBarDefaults.indicatorColor(),
+            indicatorPressedColor = if (hyperos) hyperosPrimary.copy(alpha = 0.28f)
+            else GlassNavigationBarDefaults.indicatorPressedColor(),
             modifier = Modifier
                 .then(
                     if (maxWidthDp != null) {

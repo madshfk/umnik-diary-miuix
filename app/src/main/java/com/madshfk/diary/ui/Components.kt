@@ -41,8 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -259,6 +263,37 @@ fun Modifier.bouncyClickable(
         )
 }
 
+/**
+ * Лёгкая имитация стекла без blur/RenderEffect: полупрозрачный верхний блик,
+ * нижнее затемнение и тонкая градиентная обводка по контуру фигуры.
+ * Кисти и outline кэшируются в drawWithCache и пересчитываются только при смене размера.
+ */
+fun Modifier.quickGlass(shape: Shape, enabled: Boolean = true): Modifier {
+    if (!enabled) return this
+    return drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val sheen = Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.18f),
+            0.22f to Color.White.copy(alpha = 0.05f),
+            0.5f to Color.Transparent,
+            0.78f to Color.Transparent,
+            1f to Color.Black.copy(alpha = 0.14f)
+        )
+        val edge = Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.58f),
+            0.3f to Color.White.copy(alpha = 0.16f),
+            0.62f to Color.White.copy(alpha = 0.06f),
+            1f to Color.Black.copy(alpha = 0.32f)
+        )
+        val stroke = Stroke(width = 1.dp.toPx())
+        onDrawWithContent {
+            drawContent()
+            drawOutline(outline, brush = sheen)
+            drawOutline(outline, brush = edge, style = stroke)
+        }
+    }
+}
+
 @Composable
 fun ExpressiveIconButton(
     onClick: () -> Unit,
@@ -273,23 +308,19 @@ fun ExpressiveIconButton(
                 tap()
                 onClick()
             },
-            modifier = modifier
+            modifier = modifier.then(Modifier.quickGlass(CircleShape, appearance.quickMode))
         ) {
             content()
         }
         return
     }
-    // HyperOS 4 / Miuix: soft translucent pill with a thin outline.
-    val shape = CircleShape
+    // HyperOS 4 / Miuix: плоская иконка-кнопка без Material-подобной обводки.
     IconButton(
         onClick = {
             tap()
             onClick()
         },
-        modifier = modifier
-            .clip(shape)
-            .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f))
-            .border(1.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.24f), shape),
+        modifier = modifier,
         content = content
     )
 }
@@ -323,9 +354,10 @@ fun ExpressiveCard(
     if (useGlasmioGlass(appearance)) {
         // Glasmio-карточка: настоящий стеклянный материал библиотеки (GlassSurface)
         // с нативным размытием/рефракцией, а не полупрозрачная обводка.
+        val glassShape = ContinuousRoundedRectangle(radius)
         GlassSurface(
-            modifier = modifier,
-            shape = ContinuousRoundedRectangle(radius),
+            modifier = modifier.then(Modifier.quickGlass(glassShape, appearance.quickMode)),
+            shape = glassShape,
             material = NavigationGlassMaterial.RegularMedium,
             navigationSurfaceColor = color.takeIf { it != Color.Unspecified },
             onClick = onClick?.let { action ->
@@ -479,13 +511,13 @@ fun ErrorBox(message: String, onRetry: () -> Unit) {
     }
 }
 
-/** Miuix-кнопка с тональной заливкой (аналог FilledTonalButton). */
+/** Miuix-кнопка с тональной заливкой (аналог FilledTonalButton), HyperOS 4 CN. */
 @Composable
 fun FilledTonalButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = RoundedCornerShape(14.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -497,11 +529,11 @@ fun FilledTonalButton(
         },
         modifier = modifier,
         enabled = enabled,
-        cornerRadius = 14.dp,
+        cornerRadius = 16.dp,
         minHeight = 44.dp,
         colors = ButtonDefaults.buttonColors(
-            color = MiuixTheme.colorScheme.secondaryContainer,
-            contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
+            color = MiuixTheme.colorScheme.secondaryVariant,
+            contentColor = MiuixTheme.colorScheme.onSecondaryVariant,
             disabledColor = MiuixTheme.colorScheme.disabledSecondaryVariant,
             disabledContentColor = MiuixTheme.colorScheme.disabledOnSecondaryVariant
         ),
@@ -511,13 +543,13 @@ fun FilledTonalButton(
     )
 }
 
-/** Miuix-кнопка с тонкой обводкой (аналог OutlinedButton). */
+/** Miuix-кнопка с тонкой обводкой (аналог OutlinedButton), HyperOS 4 CN. */
 @Composable
 fun OutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = RoundedCornerShape(14.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -529,17 +561,17 @@ fun OutlinedButton(
         },
         modifier = modifier.border(
             width = 1.dp,
-            color = MiuixTheme.colorScheme.outline.copy(alpha = 0.3f),
-            shape = RoundedCornerShape(14.dp)
+            color = MiuixTheme.colorScheme.outline.copy(alpha = 0.65f),
+            shape = RoundedCornerShape(16.dp)
         ),
         enabled = enabled,
-        cornerRadius = 14.dp,
+        cornerRadius = 16.dp,
         minHeight = 44.dp,
         colors = ButtonDefaults.buttonColors(
-            color = MiuixTheme.colorScheme.secondary,
-            contentColor = MiuixTheme.colorScheme.onSecondary,
-            disabledColor = MiuixTheme.colorScheme.disabledSecondary,
-            disabledContentColor = MiuixTheme.colorScheme.disabledOnSecondary
+            color = MiuixTheme.colorScheme.secondaryVariant,
+            contentColor = MiuixTheme.colorScheme.onSecondaryVariant,
+            disabledColor = MiuixTheme.colorScheme.disabledSecondaryVariant,
+            disabledContentColor = MiuixTheme.colorScheme.disabledOnSecondaryVariant
         ),
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
         interactionSource = interactionSource,
@@ -579,13 +611,13 @@ fun DiaryTextButton(
     )
 }
 
-/** Основная кнопка Miuix с акцентной заливкой и content-лямбдой. */
+/** Основная кнопка Miuix с акцентной заливкой и content-лямбдой, HyperOS 4 CN. */
 @Composable
 fun DiaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = RoundedCornerShape(14.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     interactionSource: MutableInteractionSource? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
     content: @Composable RowScope.() -> Unit
@@ -598,7 +630,7 @@ fun DiaryButton(
         },
         modifier = modifier,
         enabled = enabled,
-        cornerRadius = 14.dp,
+        cornerRadius = 16.dp,
         minHeight = 44.dp,
         colors = ButtonDefaults.buttonColorsPrimary(),
         insideMargin = contentPadding,

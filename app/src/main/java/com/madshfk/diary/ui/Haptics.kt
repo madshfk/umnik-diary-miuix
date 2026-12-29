@@ -75,7 +75,7 @@ fun DiaryFilterChip(
     onClick: () -> Unit,
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+    shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
 ) {
     val tap = rememberTapHaptic()
     val appearance = LocalAppearance.current
@@ -85,7 +85,12 @@ fun DiaryFilterChip(
                 tap()
                 onClick()
             },
-            modifier = modifier,
+            modifier = modifier.then(
+                Modifier.quickGlass(
+                    androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    appearance.quickMode
+                )
+            ),
             size = GlasmioButtonSize.Small,
             emphasis = if (selected) GlassEmphasis.Prominent else GlassEmphasis.Regular
         ) {
@@ -99,12 +104,14 @@ fun DiaryFilterChip(
             onClick()
         },
         modifier = modifier,
-        cornerRadius = 14.dp,
+        cornerRadius = 16.dp,
         minWidth = 48.dp,
         minHeight = 34.dp,
         colors = ButtonDefaults.buttonColors(
-            color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondary,
-            contentColor = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondary
+            color = if (selected) MiuixTheme.colorScheme.primary
+            else MiuixTheme.colorScheme.secondaryVariant,
+            contentColor = if (selected) MiuixTheme.colorScheme.onPrimary
+            else MiuixTheme.colorScheme.onSecondaryVariant
         ),
         insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
     ) {

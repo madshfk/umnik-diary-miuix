@@ -274,7 +274,9 @@ fun AiAssistantHost(
             ) {
                 if (glass) {
                     GlassSurface(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .quickGlass(CircleShape, appearance.quickMode),
                         shape = CircleShape,
                         material = NavigationGlassMaterial.RegularMedium,
                         navigationSurfaceColor = MiuixTheme.colorScheme.primary,
@@ -507,7 +509,8 @@ private fun AiFullscreen(
     backdrop: Backdrop?,
     modifier: Modifier = Modifier
 ) {
-    val glass = useGlasmioGlass(LocalAppearance.current)
+    val appearance = LocalAppearance.current
+    val glass = useGlasmioGlass(appearance)
     if (glass) {
         Box(
             modifier = modifier
@@ -524,7 +527,9 @@ private fun AiFullscreen(
                     .padding(10.dp)
             ) {
                 GlassSurface(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .quickGlass(ContinuousRoundedRectangle(34.dp), appearance.quickMode),
                     shape = ContinuousRoundedRectangle(34.dp),
                     material = NavigationGlassMaterial.RegularLarge,
                     contentAlignment = Alignment.TopStart
@@ -818,7 +823,9 @@ private fun ThinkingLevelButton(
     Box(contentAlignment = Alignment.Center) {
         if (glass) {
             GlassSurface(
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier
+                    .size(48.dp)
+                    .quickGlass(CircleShape, LocalAppearance.current.quickMode),
                 shape = CircleShape,
                 material = NavigationGlassMaterial.RegularMedium,
                 onClick = open,
@@ -888,7 +895,9 @@ private fun AiChat(
     val messages = state.aiMessages
     val totalItems = messages.size + (if (state.aiBusy) 1 else 0) + (if (state.aiError != null) 1 else 0)
     val canSend = input.isNotBlank() && !state.aiBusy
-    val glass = useGlasmioGlass(LocalAppearance.current)
+    val appearance = LocalAppearance.current
+    val glass = useGlasmioGlass(appearance)
+    val quickGlass = appearance.quickMode
     val tap = rememberTapHaptic()
 
     fun send() {
@@ -1133,7 +1142,9 @@ private fun AiChat(
             Spacer(Modifier.width(8.dp))
             if (glass) {
                 GlassSurface(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .quickGlass(ContinuousRoundedRectangle(26.dp), quickGlass),
                     shape = ContinuousRoundedRectangle(26.dp),
                     material = NavigationGlassMaterial.RegularMedium,
                     contentAlignment = Alignment.CenterStart
@@ -1192,7 +1203,9 @@ private fun AiChat(
             Spacer(Modifier.width(8.dp))
             if (glass) {
                 GlassSurface(
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .quickGlass(CircleShape, quickGlass),
                     shape = CircleShape,
                     material = NavigationGlassMaterial.RegularMedium,
                     navigationSurfaceColor = if (canSend) MiuixTheme.colorScheme.primary else null,

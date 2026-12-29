@@ -11,6 +11,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,8 +50,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -1594,7 +1600,7 @@ private fun PaletteSwatch(
             modifier = Modifier
                 .size(52.dp)
                 .clip(CircleShape)
-                .background(Brush.sweepGradient(info.preview))
+                .background(if (info.id == "hyperos") Color.Black else Color.Transparent)
                 .border(
                     width = if (selected) 3.dp else 1.dp,
                     color = if (selected) MiuixTheme.colorScheme.primary
@@ -1603,6 +1609,37 @@ private fun PaletteSwatch(
                 ),
             contentAlignment = Alignment.Center
         ) {
+            if (info.id == "hyperos") {
+                Canvas(Modifier.fillMaxSize()) {
+                    val c = Offset(size.width / 2f, size.height / 2f)
+                    val r = size.minDimension * 0.20f
+                    drawRoundRect(
+                        color = Color(0xFF3A3A3C),
+                        topLeft = Offset(c.x - r * 1.15f, c.y - r * 1.15f),
+                        size = Size(r * 2.3f, r * 2.3f),
+                        cornerRadius = CornerRadius(r * 0.72f, r * 0.72f)
+                    )
+                    val ring = r * 2.05f
+                    val stroke = Stroke(width = size.minDimension * 0.075f, cap = StrokeCap.Round)
+                    for (i in 0 until 4) {
+                        drawArc(
+                            color = Color(0xFF3482FF),
+                            startAngle = -82f + i * 90f,
+                            sweepAngle = 66f,
+                            useCenter = false,
+                            topLeft = Offset(c.x - ring, c.y - ring),
+                            size = Size(ring * 2f, ring * 2f),
+                            style = stroke
+                        )
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Brush.sweepGradient(info.preview))
+                )
+            }
             if (selected) {
                 Box(
                     modifier = Modifier
